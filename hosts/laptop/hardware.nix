@@ -36,17 +36,17 @@ hardware.nvidia.prime = {
 
 
 #Nvidia Lock Clock
-  systemd.services.nvidia-gpu-clocks = {
-    description = "Lock NVIDIA GPU clocks";
-    after = [ "multi-user.target" ];
-    wantedBy = [ "multi-user.target" ];
-    serviceConfig = {
-      Type = "oneshot";
-      ExecStart = "${config.boot.kernelPackages.nvidia_x11.bin}/bin/nvidia-smi -lgc 0,1200";
-      ExecStop = "${config.boot.kernelPackages.nvidia_x11.bin}/bin/nvidia-smi -rgc";
-      RemainAfterExit = true;
-    };
-  };
+#  systemd.services.nvidia-gpu-clocks = {
+#    description = "Lock NVIDIA GPU clocks";
+#    after = [ "multi-user.target" ];
+#    wantedBy = [ "multi-user.target" ];
+#    serviceConfig = {
+#      Type = "oneshot";
+#      ExecStart = "${config.boot.kernelPackages.nvidia_x11.bin}/bin/nvidia-smi -lgc 0,1200";
+#      ExecStop = "${config.boot.kernelPackages.nvidia_x11.bin}/bin/nvidia-smi -rgc";
+#      RemainAfterExit = true;
+#    };
+#  };
 
 
 

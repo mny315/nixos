@@ -11,15 +11,11 @@
       "video"
       "render"
       "gamemode"
-      "scanner"
-      "lp"
     ];
 
     packages = with pkgs; [
       # Applications
       google-chrome
-      imv
-      neovide
       prismlauncher
       qbittorrent-enhanced
       tauon
@@ -35,19 +31,19 @@
     # Desktop integration
     file-roller
     gnome-disk-utility
-    hyprlock
     materialgram
-    simple-scan
     udiskie
     wl-clip-persist
     wl-clipboard
     xwayland-satellite
 
     # Applications
-    libreoffice
 
     # Carlitos
-    inputs.carlitos.packages.${pkgs.stdenv.hostPlatform.system}.default
+    (inputs.carlitos.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs (old: {
+      # Rust crates now link to system SQLite instead of the bundled copy.
+      buildInputs = (old.buildInputs or []) ++ [ sqlite ];
+    }))
 
     # Media and hardware tools
     ffmpeg

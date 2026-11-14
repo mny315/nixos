@@ -14,13 +14,6 @@
       "video/quicktime" = "mpv.desktop";
       "video/x-matroska" = "mpv.desktop";
 
-      #imv
-      "image/jpeg" = "imv.desktop";
-      "image/png" = "imv.desktop";
-      "image/webp" = "imv.desktop";
-      "image/gif" = "imv.desktop";
-      "image/x-xcursor" = "imv.desktop";
-
       # PortProtonQt
       "application/x-ms-dos-executable" = "ru.linux_gaming.PortProtonQt.desktop";
       "application/x-msdownload" = "ru.linux_gaming.PortProtonQt.desktop";
@@ -38,15 +31,6 @@
       "application/vnd.rar" = "org.gnome.FileRoller.desktop";
       "application/x-tar" = "org.gnome.FileRoller.desktop";
       "application/x-xz-compressed-tar" = "org.gnome.FileRoller.desktop";
-
-      # Neovide
-      "application/x-shellscript" = "neovide.desktop";
-      "application/x-zerosize" = "neovide.desktop";
-      "application/xml" = "neovide.desktop";
-      "text/css" = "neovide.desktop";
-      "text/plain" = "neovide.desktop";
-      "text/x-python3" = "neovide.desktop";
-      "text/x-shellscript" = "neovide.desktop";
 
       # Google Chrome
       "application/xhtml+xml" = "google-chrome.desktop";

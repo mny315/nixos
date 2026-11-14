@@ -1,6 +1,11 @@
 { pkgs, ... }:
 
 {
+  # Persistent FTP shortcut in Thunar's Places sidebar.
+  gtk.gtk3.bookmarks = [
+    "ftp://192.168.1.110:2121/ PS5 Pro (FTP)"
+  ];
+
   # Thunar
   xfconf.settings.thunar = {
     "default-view" = "ThunarIconView";
@@ -26,7 +31,7 @@
     "misc-text-beside-icons" = false;
     "misc-thumbnail-draw-frames" = false;
     "misc-thumbnail-mode" = "THUNAR_THUMBNAIL_MODE_ALWAYS";
-    "misc-use-csd" = true;
+    "misc-use-csd" = false;
 
     "shortcuts-icon-emblems" = false;
     "shortcuts-icon-size" = "THUNAR_ICON_SIZE_32";
@@ -41,6 +46,13 @@
 
   # Thunar actions
   xdg.configFile = {
+    "Thunar/accels.scm" = {
+      force = true;
+      text = ''
+        (gtk_accel_path "<Actions>/ThunarActions/uca-action-1770567449221254-1" "Shift_R")
+      '';
+    };
+
     "Thunar/uca.xml" = {
       force = true;
       text = ''
@@ -51,12 +63,17 @@
             <name>Open Terminal Here</name>
             <submenu></submenu>
             <unique-id>1770567449221254-1</unique-id>
-            <command>${pkgs.alacritty}/bin/alacritty --working-directory %f</command>
+            <command>${pkgs.alacritty}/bin/alacritty</command>
             <description>Open Alacritty in this directory</description>
             <range></range>
             <patterns>*</patterns>
             <startup-notify/>
             <directories/>
+            <audio-files/>
+            <image-files/>
+            <other-files/>
+            <text-files/>
+            <video-files/>
           </action>
         </actions>
       '';

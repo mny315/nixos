@@ -9,8 +9,9 @@
     ./dots.nix
     ./themes.nix
     ./fastfetch.nix
-    ./niri.nix
+    ./steam-controller.nix
     ./apps.nix
+    ./nixvim.nix
     ./thunar.nix
     ./mimeapps.nix
     ./watermark.nix

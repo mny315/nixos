@@ -233,9 +233,19 @@
         disable-primary
     }
 
+    // mny315/imv retains the imv app-id; keep photos fully opaque.
     window-rule {
         match app-id="^(mpv|imv)$"
         opacity 1.0
+    }
+
+    // Keep file transfers visible while navigating the tiled file manager.
+    window-rule {
+        match app-id="^thunar$" title="^(File Operation Progress|Действия над файлами)$"
+        open-floating true
+        open-focused false
+        default-column-width { fixed 560; }
+        opacity 0.8
     }
 
     window-rule {
@@ -243,6 +253,12 @@
         opacity 1.0
         open-fullscreen true
         variable-refresh-rate true
+    }
+
+    window-rule {
+        match app-id="^steam$" title="^Steam Big Picture Mode$"
+        opacity 1.0
+        open-fullscreen true
     }
 
     window-rule {

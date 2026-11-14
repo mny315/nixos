@@ -1,4 +1,4 @@
-{ lib, pkgs, ... }:
+{ pkgs, ... }:
 
 {
   # Sound
@@ -12,81 +12,26 @@
     wireplumber.enable = true;
   };
 
-  # Portals
-  xdg.portal = {
-    enable = true;
-    xdgOpenUsePortal = false;
-  };
-
   # Network
   networking.networkmanager.enable = true;
 
-  # Mirror
-  nix.settings.substituters = [
-  "https://mirror.yandex.ru/nixos/"
-  "https://cache.nixos.org/"
-   ];
-
   # Services
   services.upower.enable = true;
-  services.libinput.enable = true;
   services.dbus.enable = true;
   services.udisks2.enable = true;
   services.gvfs.enable = true;
+  # Home Manager uses a temporary D-Bus while applying dconf settings.
+  # Keep that temporary GVfs instance from leaving a dead ~/.gvfs mount.
+  systemd.services."home-manager-mny315".environment.GVFS_DISABLE_FUSE = "1";
   services.tumbler.enable = true;
   services.power-profiles-daemon.enable = true;
   services.fstrim.enable = true;
-  services.hypridle.enable = true;
-  # This session uses Niri; the module's default PATH also pulls in Hyprland.
-  systemd.user.services.hypridle.path = lib.mkForce [ pkgs.hyprlock pkgs.procps ];
-
-
-  #Steam
-programs.steam = {
-  enable = true;
-
-  package = pkgs.steam.override {
-    extraArgs = "-system-composer";
-  };
-
-  gamescopeSession.enable = true;
-};
-
-  # Pantum
-  hardware.sane = {
+  # Steam
+  programs.steam = {
     enable = true;
-    extraBackends = with pkgs; [
-      pantum-driver
-      sane-airscan
-    ];
+    package = pkgs.steam.override {
+      extraArgs = "-system-composer";
+    };
+    gamescopeSession.enable = true;
   };
-
-# CUPS
-services.printing = {
-  enable = true;
-  drivers = with pkgs; [
-    pantum-driver
-    cups-filters
-  ];
-};
-
-# IPP USB
-services.ipp-usb.enable = true;
-
-# Avahi
-services.avahi = {
-  enable = true;
-  nssmdns4 = true;
-  openFirewall = true;
-};
-
-# Printer group
-users.users.mny315.extraGroups = [ "lpadmin" ];
-
-# Printing tools
-environment.systemPackages = with pkgs; [
-  system-config-printer
-  cups
-];
-
 }

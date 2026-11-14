@@ -6,12 +6,19 @@
     ./hardware-configuration.nix
     ../../modules/common.nix
     ../../modules/corecycler.nix
+    ../../modules/opencode.nix
     ./hyperx.nix
     ./hardware.nix
   ];
 
   # Hostname
   networking.hostName = "desktop";
+
+  # Apple XHTTP is primary; the existing NL profile is fallback.
+  local.vpn = {
+    profile = "apple";
+    reserveProfile = "default";
+  };
 
   # Monitor
   home-manager.extraSpecialArgs.niriOutputConfig = ''

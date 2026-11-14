@@ -34,6 +34,12 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Private Synaphe
+    synaphe = {
+      url = "git+ssh://git@github.com/mny315/Synaphe.git?ref=main";
+      flake = false;
+    };
+
     # HyperX Cloud III S audio switch
     hyperx-cloud-3-switchd = {
       url = "github:mny315/Hyperx-cloud-3-switchd";
@@ -43,6 +49,12 @@
     # MSI Raider GE77 HX control
     ge77hx-conf = {
       url = "github:mny315/GE77HX_conf";
+      flake = false;
+    };
+
+    # Image viewer: mny315/imv fork
+    imv-fork = {
+      url = "github:mny315/imv";
       flake = false;
     };
 
@@ -73,12 +85,6 @@
               inputs.obsidian-bar.packages.${pkgs.stdenv.hostPlatform.system}.default
             ];
 
-            # Niri
-            programs.niri = {
-              enable = true;
-              useNautilus = false;
-            };
-
             # Home Manager
             home-manager = {
               useGlobalPkgs = true;
@@ -94,7 +100,12 @@
       }
     ) {
       laptop = ./hosts/laptop/configuration.nix;
-      desktop = ./hosts/desktop/configuration.nix;
+      desktop = {
+        imports = [
+          ./hosts/desktop/configuration.nix
+          ./modules/synaphe.nix
+        ];
+      };
     };
   };
 }

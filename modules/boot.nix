@@ -21,7 +21,6 @@
     ];
 
     consoleLogLevel = 1;
-    initrd.verbose = false;
 
     plymouth = {
       enable = true;

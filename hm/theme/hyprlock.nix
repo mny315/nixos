@@ -65,7 +65,7 @@
 
     image {
         monitor =
-        path = /etc/nixos/hm/dotfiles/images/avatar/avatar.jpg
+        path = ${../dotfiles/images/avatar/avatar.jpg}
         size = 162
         rounding = -1
         border_size = 2

@@ -4,7 +4,9 @@
   imports = [
     ./boot.nix
     ./services.nix
+    ./niri.nix
     ./users.nix
+    ./imv-fork.nix
     ./vless.nix
     ./portprotonqt.nix
   ];
@@ -25,9 +27,12 @@
   };
 
   environment.shellAliases = {
-    nrs = "sudo nixos-rebuild switch --flake /etc/nixos#$(hostname)";
-    nrsu = "(cd /etc/nixos && nix flake update && sudo nixos-rebuild switch --flake .#$(hostname))";
-    erase = "sudo nix-env --delete-generations old -p /nix/var/nix/profiles/system && sudo nix-collect-garbage -d";
+    # Fetch/build as the user (including private SSH inputs); elevate for activation.
+    nrs = "nixos-rebuild switch --flake /etc/nixos#$(hostname) --no-write-lock-file --elevate=sudo -L";
+    # Preview pending builds/downloads, or build without activating the system.
+    nrsu = "(cd /etc/nixos && nix flake update && nixos-rebuild switch --flake .#$(hostname) --no-write-lock-file --elevate=sudo -L)";
+    # Keep the current system and one previous generation for rollback.
+    erase = "sudo nix-env --delete-generations +2 -p /nix/var/nix/profiles/system && sudo nix-collect-garbage";
   };
 
   environment.systemPackages = [ pkgs.nano ];

@@ -613,6 +613,13 @@ let
   gtk3OverridesCss = ''
     ${gtkOverridesCss}
 
+    /* Icon-only buttons use the theme's normal button height on both axes. */
+    button.image-button {
+      min-width: 24px;
+      min-height: 24px;
+      padding: 4px;
+    }
+
     button,
     dropdown button,
     stackswitcher button,
