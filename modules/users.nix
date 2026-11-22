@@ -47,6 +47,7 @@
 
     # Media and hardware tools
     ffmpeg
+    (callPackage ./blender.nix { })
     lm_sensors
 
     # Archives and filesystems

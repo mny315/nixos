@@ -136,6 +136,25 @@ let
         'pw_init_runtime () {' \
         $'pw_init_runtime () {\n  if [[ "''${PORTPROTON_NIX_STEAM_RUN:-0}" == 1 ]]; then\n    export PW_USE_RUNTIME=0\n  fi'
 
+      # NixOS exposes the running NVIDIA driver's NGX DLLs outside /usr.
+      # PortProton launches Wine directly, so Proton's own NGX installation
+      # does not run. Let the existing NVAPI/DLSS branch copy the matching
+      # driver DLLs into the selected prefix and set the native overrides.
+      substituteInPlace "$out/share/portproton/scripts/functions_helper" \
+        --replace-fail \
+        "FIND_NVNGX=\"\$(dirname \$(find /usr/* -type f -name \"nvngx.dll\" 2>/dev/null | head -n 1 | awk '{print \$1}'))\"" \
+        'if [[ "''${PORTPROTON_NIX_STEAM_RUN:-0}" == 1 ]] \
+            && [[ -f /run/opengl-driver/lib/nvidia/wine/nvngx.dll ]] \
+            && [[ -f /run/opengl-driver/lib/nvidia/wine/_nvngx.dll ]]; then
+                FIND_NVNGX=/run/opengl-driver/lib/nvidia/wine
+            else
+                FIND_NVNGX="$(find /usr/* -type f -name nvngx.dll -print -quit 2>/dev/null | head -n 1)"
+                FIND_NVNGX="''${FIND_NVNGX%/*}"
+            fi' \
+        --replace-fail \
+        'if [[ -n "$FIND_NVNGX" ]] ; then' \
+        'if [[ -f "$FIND_NVNGX/nvngx.dll" && -f "$FIND_NVNGX/_nvngx.dll" ]] ; then'
+
       # Use the desktop file shipped by upstream. Only make Exec generation-
       # exact instead of maintaining a second copy in Home Manager.
       substituteInPlace \
@@ -219,6 +238,9 @@ EOF
       test -f "$out/share/portproton/scripts/functions_helper"
       grep -Fq 'PORTPROTON_NIX_STEAM_RUN' \
         "$out/share/portproton/scripts/functions_helper"
+      grep -Fq 'FIND_NVNGX=/run/opengl-driver/lib/nvidia/wine' \
+        "$out/share/portproton/scripts/functions_helper"
+      bash -n "$out/share/portproton/scripts/functions_helper"
 
       # Catch the otherwise silent startup failure where PortProtonQt cannot
       # locate the start.sh that Meson installed into this Nix output.
@@ -230,7 +252,7 @@ EOF
       # Visible marker so it is trivial to verify that this exact revision was
       # installed instead of an older store path.
       mkdir -p "$out/share/portprotonqt"
-      printf '%s\n' 'nix-wrapper-fix-v8-preserve-cwd' > "$out/share/portprotonqt/nix-wrapper-revision"
+      printf '%s\n' 'nix-wrapper-fix-v9-nvidia-ngx' > "$out/share/portprotonqt/nix-wrapper-revision"
 
       # wrapQtApp moves the real script to .portprotonqt-wrapped. Verify that
       # the runtime entry point really uses the Python environment containing

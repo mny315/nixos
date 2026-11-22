@@ -34,7 +34,7 @@
         "narHash": "sha256-QmbIIlKeXTkSVVSiopqaKUdNS97tj8Kyieu7mdDF01g=",
         "owner": "Daaboulex",
         "repo": "linux-corecycler",
-        "rev": "9cec1baf73d3c47f592de0c0b18890357b7fe720",
+        "rev": "f4d3813527c7d8bde7205232e034c9dd14fd1283",
         "type": "github"
       },
       "original": {
@@ -161,11 +161,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1794278858,
-        "narHash": "sha256-rkrJwLgLSHBnXfgoSKIDa+2LLGdTqynsV3GAxOTGhUU=",
+        "lastModified": 1794897420,
+        "narHash": "sha256-hMI9Xg+lxS8kbnxIxL/jPQn688dstoxQAcMEbCb1ax0=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "82ce401aa350502897c3f2e85f384d61cd3b0b6d",
+        "rev": "5b76c5b8eec25fdbce4f43309b3ee10584374a26",
         "type": "github"
       },
       "original": {
@@ -213,11 +213,11 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1794386569,
-        "narHash": "sha256-x9sADJvoVG0L6RejZB+/BB4YiGZFBZrfTlhF4uBq1tQ=",
+        "lastModified": 1794537146,
+        "narHash": "sha256-Wpz/7x/YWnDIBu7yj6ixe8j6fIMsidd9Y+o1PqPF3iM=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "d4f25a3e562008648d45bcf2d70bcc7422cad84e",
+        "rev": "d5cc6833999746cffdfe0598f7bc801a57b887a9",
         "type": "github"
       },
       "original": {
@@ -287,11 +287,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1794508808,
-        "narHash": "sha256-KYVEobrFHBwXgTZC2S3toYfkH1INgD7KbvCRwtpSAFQ=",
+        "lastModified": 1795020570,
+        "narHash": "sha256-y9e3UCzsfnn1izhB2ov0vunsJ4hn4EL6IakcfA6L7fQ=",
         "owner": "mny315",
         "repo": "Obsidian-bar",
-        "rev": "1b499154f9e571c1aa114beb10e3d33bd48efc1c",
+        "rev": "fab843ed20cc8e4388d73d365b58ac2b2525365b",
         "type": "github"
       },
       "original": {
@@ -362,11 +362,11 @@
     "synaphe": {
       "flake": false,
       "locked": {
-        "lastModified": 1794580858,
-        "narHash": "sha256-pmvNkSyjBBFGUhxehKOhq4J2Oz/BYn5OhqB883tOUcQ=",
+        "lastModified": 1795202713,
+        "narHash": "sha256-eTBXgKogYFdfpzV7tIaWZ2nY+8UhM3I957u44tQkSoE=",
         "ref": "main",
-        "rev": "9c31c64b529b3a94840643cf254848ce5cbb6781",
-        "revCount": 3,
+        "rev": "81c0cd6723f54efc6ea3b72cce0be3e0026f2291",
+        "revCount": 10,
         "type": "git",
         "url": "ssh://git@github.com/mny315/Synaphe.git"
       },

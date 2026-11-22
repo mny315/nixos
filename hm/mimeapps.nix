@@ -9,6 +9,9 @@
       # Thunar
       "inode/directory" = "thunar.desktop";
 
+      # Blender
+      "application/x-blender" = "blender.desktop";
+
       # MPV
       "video/mp4" = "mpv.desktop";
       "video/quicktime" = "mpv.desktop";

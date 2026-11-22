@@ -1,11 +1,6 @@
 { pkgs, ... }:
 
 {
-  # Persistent FTP shortcut in Thunar's Places sidebar.
-  gtk.gtk3.bookmarks = [
-    "ftp://192.168.1.110:2121/ PS5 Pro (FTP)"
-  ];
-
   # Thunar
   xfconf.settings.thunar = {
     "default-view" = "ThunarIconView";

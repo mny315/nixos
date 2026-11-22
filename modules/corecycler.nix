@@ -88,6 +88,9 @@ let
         lock_dir.mkdir(parents=True, exist_ok=True)
         lock = QLockFile(str(lock_dir / "corecycler.lock"))
         if not lock.tryLock(0):
+            if mode == "restore":
+                print("CoreCycler is running; deferring CO restore until it exits", flush=True)
+                raise SystemExit(75)
             raise RuntimeError("CoreCycler is running; refusing to change its CO offsets")
         try:
             # The user manager can start before the system SMU permission service.
@@ -231,6 +234,44 @@ let
         smu.get_co_offset.side_effect = lambda cid: None
         tab._save_persistent_co()
         tab_module.QMessageBox.warning.assert_called_once()
+
+
+    def test_busy_restore_retries_latest_profile_after_gui_closes(setup_state, monkeypatch):
+        import PySide6.QtCore as qt
+        import corecycler.engine.topology as topology_module
+        import corecycler.smu.commands as commands
+        import corecycler.smu.driver as driver
+
+        topology, smu = setup_state
+        cs.save_current(smu, topology)
+        lock = MagicMock()
+        lock.tryLock.side_effect = [False, True]
+        factory = MagicMock(return_value=smu)
+        factory.is_available.return_value = True
+        smu.check_writable.return_value = (True, "ok")
+        smu.core_map_error = None
+        monkeypatch.setattr(driver, "RyzenSMU", factory)
+        monkeypatch.setattr(topology_module, "detect_topology", lambda: topology)
+        monkeypatch.setattr(commands, "get_commands", lambda generation: smu.commands)
+        monkeypatch.setattr(qt, "QLockFile", lambda path: lock)
+        monkeypatch.setattr(sys, "argv", ["co_state", "restore"])
+
+        with pytest.raises(SystemExit) as busy:
+            cs.main()
+        assert busy.value.code == 75
+        factory.assert_not_called()
+        smu.set_co_offset.assert_not_called()
+        assert not (cs.user_home() / ".local/state/corecycler/co-restore-boot-id").exists()
+
+        # A manual change while the GUI is open must supersede the old profile.
+        smu.get_co_offset.side_effect = lambda cid: [-40, -25][cid]
+        cs.save_current(smu, topology)
+        smu.get_co_offset.side_effect = lambda cid: 0
+        cs.main()
+        assert [call.args for call in smu.set_co_offset.call_args_list] == [(0, -40), (1, -25)]
+        lock.unlock.assert_called_once()
+        cs.main()
+        assert smu.set_co_offset.call_count == 2
 
 
     @pytest.mark.parametrize("scenario", ["save", "invalid", "missing", "locked", "unsupported", "unavailable", "map"])
@@ -407,6 +448,9 @@ in
     serviceConfig = {
       Type = "oneshot";
       ExecStart = "${coState} restore";
+      # Retry a busy GUI or any failed restore after the same safety delay.
+      Restart = "on-failure";
+      RestartSec = "3min";
       RemainAfterExit = true;
       TimeoutStartSec = 45;
     };

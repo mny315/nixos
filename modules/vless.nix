@@ -231,14 +231,6 @@ in
             }
 
             {
-              # Картинки и превью DTF (Leonardo CDN) идут напрямую.
-              domain_suffix = [ "leonardo.osnova.io" "leonardo.osnova.app" ];
-              domain = [ "user38507.clients-cdnnow.ru" ];
-              action = "route";
-              outbound = "direct";
-            }
-
-            {
               # Minecraft-сервер и его CNAME идут напрямую.
               domain = [ "siemens.cringe.team" "anycast.joinserver.xyz" ];
               domain_suffix = [ ".siemens.cringe.team" ".joinserver.xyz" ];

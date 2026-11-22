@@ -40,87 +40,83 @@ let
     done
   '';
 
-  synaphe = pkgs.stdenv.mkDerivation {
-    pname = "synaphe";
-    version = "0.1.0-${source.shortRev}";
+  engine = pkgs.stdenv.mkDerivation {
+    pname = "synaphe-engine";
+    version = "0.2.0-${source.shortRev}";
     src = source;
     strictDeps = true;
-
-    # Match the native Wayland app ID to the installed desktop entry.
-    postPatch = ''
-      substituteInPlace apps/desktop/main.cpp \
-        --replace-fail 'QApplication application(argc, argv);' \
-          'QApplication application(argc, argv); application.setDesktopFileName("synaphe");'
-    '';
-
-    nativeBuildInputs = with pkgs; [
-      cmake
-      ninja
-      pkg-config
-      qt6.wrapQtAppsHook
-    ];
-
+    nativeBuildInputs = with pkgs; [ cmake ninja pkg-config qt6.wrapQtAppsHook ];
     buildInputs = with pkgs; [
-      qt6.qtbase
-      qt6.qtwebsockets
-      qt6.qtwayland
-      qt6.qtsvg
-      livekit-libwebrtc
-      openssl
-      glib
-      libsysprof-capture
-      pcre2.dev
-      nlohmann_json
+      qt6.qtbase qt6.qtwebsockets livekit-libwebrtc glib
+      libsysprof-capture pcre2.dev nlohmann_json pulseaudio alsa-lib
     ];
-
     WEBRTC_ROOT = "${pkgs.livekit-libwebrtc.dev}";
-    cmakeFlags = [
-      "-DBUILD_TESTING=OFF"
-      "-DSYNAPHE_BUILD_GSTREAMER_PROBE=OFF"
-    ];
-
+    cmakeFlags = [ "-DBUILD_TESTING=OFF" "-DSYNAPHE_BUILD_GSTREAMER_PROBE=OFF" ];
     buildPhase = ''
       runHook preBuild
-      cmake --build . --target synaphe --parallel "$NIX_BUILD_CORES"
+      cmake --build . --target synaphe-engine --parallel "$NIX_BUILD_CORES"
       runHook postBuild
     '';
-
     installPhase = ''
       runHook preInstall
-      install -Dm755 synaphe "$out/bin/synaphe"
-      install -Dm644 ${desktopItem}/share/applications/synaphe.desktop "$out/share/applications/synaphe.desktop"
-      cp -R ${icons}/share/icons "$out/share/"
+      install -Dm755 synaphe-engine "$out/bin/synaphe-engine"
       mkdir -p "$out/share/synaphe"
       ln -s ${lib.escapeShellArg serviceFile} "$out/share/synaphe/service.conf"
       runHook postInstall
     '';
-
-    # libwebrtc opens these audio backends dynamically.
     qtWrapperArgs = [
       "--prefix" "LD_LIBRARY_PATH" ":" (lib.makeLibraryPath [ pkgs.pulseaudio pkgs.alsa-lib ])
       "--set-default" "SSL_CERT_FILE" "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"
     ];
-
     doInstallCheck = true;
+    nativeInstallCheckInputs = [ pkgs.python3 ];
     installCheckPhase = ''
       runHook preInstallCheck
-      checkHome="$(mktemp -d)"
-      mkdir -p "$checkHome/.cache/fontconfig"
-      HOME="$checkHome" XDG_CACHE_HOME="$checkHome/.cache" \
-        LC_ALL=C.UTF-8 QT_QPA_PLATFORM=offscreen \
-        FONTCONFIG_FILE=${pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts ]; }} \
-        "$out/bin/synaphe" --smoke-test
+      checkRoot="$(mktemp -d)"
+      export XDG_CONFIG_HOME="$checkRoot/config" XDG_DATA_HOME="$checkRoot/data"
+      printf '%s\n' '{"command":"snapshot"}' '{"command":"quit"}' | \
+        "$out/bin/synaphe-engine" --synthetic > "$checkRoot/events.jsonl"
+      python3 - "$checkRoot/events.jsonl" <<'PY_CHECK'
+import json, sys
+with open(sys.argv[1]) as stream:
+    events = [json.loads(line) for line in stream]
+if not any(event.get("event") == "snapshot" for event in events):
+    raise SystemExit("Installed engine did not return a snapshot")
+PY_CHECK
       runHook postInstallCheck
     '';
+  };
 
-    passthru.sourceRevision = source.rev;
+  synaphe = pkgs.rustPlatform.buildRustPackage {
+    pname = "synaphe";
+    version = "0.2.0-${source.shortRev}";
+    src = source;
+    sourceRoot = "source/apps/tauri/src-tauri";
+    cargoLock.lockFile = "${source}/apps/tauri/src-tauri/Cargo.lock";
+    strictDeps = true;
+    nativeBuildInputs = with pkgs; [ pkg-config wrapGAppsHook3 ];
+    buildInputs = with pkgs; [
+      gtk3 webkitgtk_4_1 libsoup_3 glib-networking dbus libayatana-appindicator
+    ];
+    postInstall = ''
+      ln -s ${engine}/bin/synaphe-engine "$out/bin/synaphe-engine"
+      install -Dm644 ${desktopItem}/share/applications/synaphe.desktop "$out/share/applications/synaphe.desktop"
+      cp -R ${icons}/share/icons "$out/share/"
+    '';
+    preFixup = ''
+      gappsWrapperArgs+=(
+        --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath [ pkgs.libayatana-appindicator ]}
+      )
+    '';
+    passthru = { inherit engine; sourceRevision = source.rev; };
     meta = {
-      description = "Synaphe voice calls for two people";
+      description = "Synaphe Tauri voice calls for two people";
       homepage = "https://github.com/mny315/Synaphe";
       platforms = [ "x86_64-linux" ];
       mainProgram = "synaphe";
     };
   };
+
 in
 {
   # Remove this module's single desktop import to remove all integration.

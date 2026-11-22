@@ -7,12 +7,15 @@
     ../../modules/common.nix
     ../../modules/corecycler.nix
     ../../modules/opencode.nix
+    ../../modules/swarmui.nix
     ./hyperx.nix
     ./hardware.nix
   ];
 
   # Hostname
   networking.hostName = "desktop";
+
+  local.swarmui.enable = true;
 
   # Apple XHTTP is primary; the existing NL profile is fallback.
   local.vpn = {
