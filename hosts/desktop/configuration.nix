@@ -15,6 +15,7 @@
   # VPN profiles
   local.vpn = {
     profile = "apple";
+    runtimeProfiles = [ "apple" "default" "usa" ];
     reserveProfile = "default";
   };
 

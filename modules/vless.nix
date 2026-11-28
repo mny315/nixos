@@ -4,8 +4,123 @@ let
   # Tunnel and profiles
   tunName = "vless0";
   vpn = config.local.vpn;
-  useXray = vpn.profile == "apple";
-  secretFile = "${vpn.secretsDirectory}/${vpn.profile}.json";
+  profiles = vpn.runtimeProfiles;
+  useXray = builtins.elem "apple" profiles;
+  selection = "/var/lib/ananke-vless/profile";
+  profileLabels = {
+    apple = "Apple XHTTP (automatic fallback)";
+    default = "Netherlands";
+    usa = "USA";
+  };
+  profilePattern = lib.concatStringsSep "|" profiles;
+  allowedUnit = lib.concatMapStringsSep " ||\n              " (id:
+    ''action.lookup("unit") === "ananke-vless-profile@${id}.service"''
+  ) profiles;
+  secretsDirectory = lib.escapeShellArg vpn.secretsDirectory;
+  systemctl = "${pkgs.systemd}/bin/systemctl";
+
+  selectedProfile = pkgs.writeShellScript "ananke-vless-selected-profile" ''
+    if [ -f ${selection} ]; then
+      read -r saved < ${selection} || true
+      case "$saved" in
+        ${profilePattern}) printf '%s\n' "$saved"; exit 0 ;;
+      esac
+    fi
+    printf '%s\n' ${lib.escapeShellArg vpn.profile}
+  '';
+
+  checkProfile = pkgs.writeShellScript "ananke-vless-check-profile" ''
+    set -eu
+    case "$1" in
+      apple)
+        ${pkgs.jq}/bin/jq -e '
+          .outbounds[0] as $outbound
+          | $outbound.protocol == "vless"
+          and $outbound.streamSettings.network == "xhttp"
+          and $outbound.streamSettings.security == "reality"
+        ' ${secretsDirectory}/apple.json >/dev/null
+        ${pkgs.jq}/bin/jq -e '
+          .type == "vless" and .transport == null and .tls.reality.enabled == true
+        ' ${secretsDirectory}/${vpn.reserveProfile}.json >/dev/null
+        ;;
+      default|usa)
+        ${pkgs.jq}/bin/jq -e '
+          .type == "vless" and .tag == "proxy"
+          and (.uuid | type == "string" and length > 0)
+        ' ${secretsDirectory}/"$1.json" >/dev/null
+        ;;
+      *)
+        exit 1
+        ;;
+    esac
+  '';
+
+  prepareSingBoxProfile = pkgs.writeShellScript "ananke-vless-prepare-sing-box" ''
+    set -eu
+    profile=$(${selectedProfile})
+    ${checkProfile} "$profile"
+    if [ "$profile" = apple ]; then
+      ${systemctl} is-active --quiet vless-xray.service
+      exit
+    fi
+    config="$RUNTIME_DIRECTORY/config.json"
+    temporary=$(mktemp "$RUNTIME_DIRECTORY/config.XXXXXX")
+    trap 'rm -f "$temporary"' EXIT
+    ${pkgs.jq}/bin/jq --slurpfile profile ${secretsDirectory}/"$profile.json" '
+      (.outbounds[] | select(.tag == "proxy")) = $profile[0]
+    ' "$config" > "$temporary"
+    chown --reference="$config" "$temporary"
+    mv -f "$temporary" "$config"
+  '';
+
+  selectProfile = pkgs.writeShellScript "ananke-vless-select-profile" ''
+    set -eu
+    case "$1" in
+      ${profilePattern}) ;;
+      *) exit 1 ;;
+    esac
+    exec 9>"$STATE_DIRECTORY/lock"
+    ${pkgs.util-linux}/bin/flock -x 9
+    previous=$(${selectedProfile})
+    [ "$1" != "$previous" ] || exit 0
+    ${checkProfile} "$1"
+
+    write_profile() {
+      local temporary
+      temporary=$(mktemp "$STATE_DIRECTORY/profile.XXXXXX")
+      if ! { printf '%s\n' "$1" > "$temporary" &&
+             chmod 0644 "$temporary" &&
+             mv -f "$temporary" ${selection}; }; then
+        rm -f "$temporary"
+        return 1
+      fi
+    }
+
+    if ! ${systemctl} is-active --quiet sing-box.service; then
+      write_profile "$1"
+      exit
+    fi
+    ${systemctl} stop sing-box.service
+    had_selection=false
+    if [ -f ${selection} ]; then
+      had_selection=true
+    fi
+    if ! write_profile "$1"; then
+      ${systemctl} start sing-box.service
+      exit 1
+    fi
+    if ${systemctl} start sing-box.service; then
+      exit 0
+    fi
+    ${systemctl} stop sing-box.service
+    if "$had_selection"; then
+      write_profile "$previous"
+    else
+      rm -f ${selection}
+    fi
+    ${systemctl} start sing-box.service
+    exit 1
+  '';
 
   # Xray config generator
   prepareXrayConfig = pkgs.writeText "vless-xray-config.py" ''
@@ -113,6 +228,11 @@ in
       default = "default";
       description = "Primary VPN profile; apple uses Xray for XHTTP with automatic fallback.";
     };
+    runtimeProfiles = lib.mkOption {
+      type = lib.types.listOf (lib.types.enum [ "default" "usa" "apple" ]);
+      default = [ vpn.profile ];
+      description = "Provisioned VLESS profiles available for live selection in Ananke.";
+    };
     reserveProfile = lib.mkOption {
       type = lib.types.enum [ "default" "usa" ];
       default = "default";
@@ -126,8 +246,12 @@ in
   };
 
   config = {
-    # Xray compatibility checks
-    assertions = lib.optionals useXray [
+    assertions = [
+      {
+        assertion = builtins.elem vpn.profile profiles && lib.unique profiles == profiles;
+        message = "VLESS runtime profiles must be unique and include the default profile.";
+      }
+    ] ++ lib.optionals useXray [
       {
         assertion = lib.versionAtLeast pkgs.xray.version "26.10.31";
         message = "The XHTTP VPN needs Xray 26.10.31 or newer.";
@@ -140,15 +264,31 @@ in
       }
     ];
 
-    # Allow local network admins to toggle the VPN from the bar.
+    environment.etc."ananke/vless.json".text = builtins.toJSON {
+      defaultProfile = vpn.profile;
+      profiles = map (id: { inherit id; label = profileLabels.${id}; }) profiles;
+    };
+
+    # Allow local network admins to operate the VPN from the bar.
     security.polkit = {
       enable = true;
       extraConfig = ''
         polkit.addRule(function(action, subject) {
-          if (action.id === "org.freedesktop.systemd1.manage-units" &&
-              action.lookup("unit") === "sing-box.service" &&
-              (action.lookup("verb") === "start" || action.lookup("verb") === "stop") &&
-              subject.local && subject.active && subject.isInGroup("networkmanager")) {
+          if (action.id !== "org.freedesktop.systemd1.manage-units" ||
+              !subject.isInGroup("networkmanager")) {
+            return;
+          }
+          // Ananke runs under the user's systemd manager outside the login scope.
+          var userManager = /^user@[0-9]+[.]service$/.test(subject.system_unit);
+          if (!(subject.local && subject.active) && !userManager) {
+            return;
+          }
+          var verb = action.lookup("verb");
+          if (action.lookup("unit") === "sing-box.service" &&
+              (verb === "start" || verb === "stop")) {
+            return polkit.Result.YES;
+          }
+          if (verb === "start" && (${allowedUnit})) {
             return polkit.Result.YES;
           }
         });
@@ -213,19 +353,16 @@ in
           }
         ];
 
-        # Load private profiles at service start.
+        # The pre-start hook replaces the proxy outbound for direct VLESS profiles.
         outbounds = [
-          (if useXray then {
+          {
             type = "socks";
             tag = "proxy";
             server = "127.0.0.1";
             server_port = 10830;
             version = "5";
             bind_interface = "lo";
-          } else {
-            _secret = secretFile;
-            quote = false;
-          })
+          }
           {
             type = "direct";
             tag = "direct";
@@ -278,7 +415,7 @@ in
     # sing-box dependencies and profile checks
     systemd.services.sing-box = {
       unitConfig.RequiresMountsFor = vpn.secretsDirectory;
-      requires = lib.optional useXray "vless-xray.service";
+      wants = lib.optional useXray "vless-xray.service";
       after = lib.optional useXray "vless-xray.service";
       serviceConfig = {
         # Replace the default capability lists with TUN permissions.
@@ -290,17 +427,32 @@ in
         PrivateTmp = true;
         UMask = "0077";
 
-        # The privileged pre-start check can read private profiles.
-        ExecStartPre = lib.mkBefore (lib.optionals (!useXray) [
-          "+${pkgs.writeShellScript "check-vpn-profile" ''
-            set -eu
-            ${pkgs.jq}/bin/jq -e '
-              type == "object" and .type == "vless" and .tag == "proxy"
-              and (.uuid | type == "string" and length > 0)
-            ' ${lib.escapeShellArg secretFile} >/dev/null
-          ''}"
-        ]);
+        ExecStartPre = lib.mkAfter [
+          "+${prepareSingBoxProfile}"
+          "${lib.getExe config.services.sing-box.package} check -c /run/sing-box/config.json"
+        ];
+        ExecStartPost = "${pkgs.writeShellScript "ananke-vless-wait-for-tunnel" ''
+          for attempt in {1..50}; do
+            [ ! -e /sys/class/net/${tunName}/ifindex ] || exit 0
+            sleep 0.1
+          done
+          echo "sing-box did not create ${tunName}" >&2
+          exit 1
+        ''}";
       };
+    };
+
+    systemd.services."ananke-vless-profile@" = {
+      description = "Select VLESS profile %i";
+      unitConfig.RequiresMountsFor = vpn.secretsDirectory;
+      serviceConfig = {
+        Type = "oneshot";
+        StateDirectory = "ananke-vless";
+        StateDirectoryMode = "0755";
+        TimeoutStartSec = 80;
+        ExecStart = "${selectProfile} %i";
+      };
+      path = [ pkgs.coreutils ];
     };
 
     # Start and stop Xray with sing-box.
@@ -315,8 +467,11 @@ in
         DynamicUser = true;
         RuntimeDirectory = "vless-xray";
         RuntimeDirectoryMode = "0700";
+        ExecCondition = "${pkgs.writeShellScript "ananke-vless-wants-xray" ''
+          test "$(${selectedProfile})" = apple
+        ''}";
         LoadCredential = [
-          "primary.json:${secretFile}"
+          "primary.json:${vpn.secretsDirectory}/apple.json"
           "reserve.json:${vpn.secretsDirectory}/${vpn.reserveProfile}.json"
         ];
         ExecStartPre = [

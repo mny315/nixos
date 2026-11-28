@@ -7,11 +7,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795857546,
-        "narHash": "sha256-hU1XLQooB/UUuYn8Pr7mJ86uRrU2iy/8B0hEPTPWptA=",
+        "lastModified": 1795874581,
+        "narHash": "sha256-phCSmaRAyIyc0873fo5bUYQikST/8Ug5br9EsZAclxA=",
         "ref": "main",
-        "rev": "4fa10851050b60ed70a73bc3fb2e2aef1f15d20c",
-        "revCount": 4,
+        "rev": "7ba68013780378700d0d981e1ba49bc1cf8fc334",
+        "revCount": 5,
         "type": "git",
         "url": "ssh://git@github.com/mny315/ananke.git"
       },
