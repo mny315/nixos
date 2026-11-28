@@ -391,11 +391,12 @@
     margin: 4px 6px;
   }
 
-  /* Thunar: keep file-pane styling scoped. Broad `.view` rules leak into the
-     sidebar/tree and make selected icons look huge or randomly shaped. */
+  /* Thunar's XfceIconView draws its own background on a widget.view node.
+     Keep file-pane selectors scoped so they leave the sidebar alone. */
   .thunar .standard-view,
   .thunar .standard-view viewport,
   .thunar .standard-view scrolledwindow,
+  .thunar .standard-view widget.view,
   .thunar .standard-view iconview.view,
   .thunar .standard-view treeview.view {
     background-color: @nt_bg;
@@ -403,12 +404,16 @@
     color: @nt_fg;
   }
 
+  .thunar .standard-view widget.view,
   .thunar .standard-view iconview.view {
     border-radius: 0;
     padding: 0;
     margin: 0;
   }
 
+  .thunar .standard-view widget.view:hover,
+  .thunar .standard-view widget.view:focus,
+  .thunar .standard-view widget.view:backdrop,
   .thunar .standard-view iconview.view:hover,
   .thunar .standard-view iconview.view:focus,
   .thunar .standard-view iconview.view:backdrop {
@@ -417,6 +422,10 @@
     color: @nt_fg;
   }
 
+  .thunar .standard-view widget.view:selected,
+  .thunar .standard-view widget.view:selected:focus,
+  .thunar .standard-view widget.view:selected:hover,
+  .thunar .standard-view widget.view:selected:backdrop,
   .thunar .standard-view iconview.view:selected,
   .thunar .standard-view iconview.view:selected:focus,
   .thunar .standard-view iconview.view:selected:hover,
@@ -456,8 +465,11 @@
     border-radius: 8px;
   }
 
-  /* Thunar drag-selection rectangle. GtkIconView exposes it as the `rubberband`
-     subnode under `iconview.view`; keep this at the end so imported CSS loses. */
+  /* XfceIconView adds the rubberband class while drawing the selection. */
+  .thunar .standard-view widget.view.rubberband,
+  .thunar .standard-view widget.view.rubberband:hover,
+  .thunar .standard-view widget.view.rubberband:focus,
+  .thunar .standard-view widget.view.rubberband:backdrop,
   .thunar .standard-view iconview.view rubberband,
   .thunar .standard-view iconview.view .rubberband,
   .thunar iconview.view rubberband,
