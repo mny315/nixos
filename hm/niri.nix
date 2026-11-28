@@ -1,4 +1,4 @@
-{ pkgs, niriOutputConfig, ... }:
+{ pkgs, osConfig, niriOutputConfig, ... }:
 
 {
   # XDG
@@ -46,7 +46,6 @@
 
     layout {
         gaps 10
-        background-color "transparent"
     }
 
     animations {
@@ -76,17 +75,18 @@
         }
     }
 
+    // Shared blur strength; Ananke controls when windows use it.
     blur {
         offset 2
         saturation 1.0
     }
-    spawn-sh-at-startup "sleep 0.7; exec obsidian-bar"
     spawn-at-startup "wl-clip-persist" "--clipboard" "regular" "--ignore-event-on-error"
 
+    // Application and shell shortcuts
     binds {
         Super+T { spawn "alacritty"; }
-        Mod+L { spawn "hyprlock"; }
-        Mod+Tab { spawn "obsidian-bar" "launcher"; }
+        Mod+L { spawn "${osConfig.programs.ananke.package}/bin/ananke" "lock"; }
+        Mod+Tab { spawn "${osConfig.programs.ananke.package}/bin/ananke" "launcher"; }
         Mod+D { spawn "thunar"; }
         Mod+W { spawn "google-chrome"; }
         Mod+A { spawn "steam"; }
@@ -137,52 +137,20 @@
         }
 
         XF86AudioRaiseVolume allow-when-locked=true {
-            spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "0.1+" "-l" "1.0";
+            spawn "sh" "-c" "${pkgs.wireplumber}/bin/wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.1+ -l 1.0 && ${osConfig.programs.ananke.package}/bin/ananke volume-osd";
         }
 
         XF86AudioLowerVolume allow-when-locked=true {
-            spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "0.1-";
+            spawn "sh" "-c" "${pkgs.wireplumber}/bin/wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.1- && ${osConfig.programs.ananke.package}/bin/ananke volume-osd";
         }
 
         XF86AudioMute allow-when-locked=true {
-            spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle";
+            spawn "sh" "-c" "${pkgs.wireplumber}/bin/wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle && ${osConfig.programs.ananke.package}/bin/ananke volume-osd";
         }
     }
 
 
-    window-rule {
-        opacity 0.8
-        draw-border-with-background false
-        geometry-corner-radius 13
-        clip-to-geometry true
-
-        background-effect {
-            blur true
-        }
-
-        popups {
-            geometry-corner-radius 13
-            opacity 0.8
-
-            background-effect {
-                blur true
-            }
-        }
-
-        focus-ring {
-            width 2
-            active-color "#ffffff"
-            inactive-color "#666666"
-        }
-
-        border {
-            on
-            width 1
-            active-color "#ffffff"
-            inactive-color "#666666"
-        }
-    }
-
+    // Optional external wallpaper surfaces
     layer-rule {
         match namespace="^mpvpaper$"
         place-within-backdrop true
@@ -191,42 +159,6 @@
     layer-rule {
         match namespace="^awww-daemon.*$"
         place-within-backdrop true
-    }
-
-    layer-rule {
-        match namespace="^obsidian-bar-.*$"
-        geometry-corner-radius 18
-
-        shadow {
-            on
-        }
-
-        background-effect {
-            blur true
-            xray false
-        }
-
-        popups {
-            geometry-corner-radius 18
-
-            background-effect {
-                blur true
-            }
-        }
-    }
-
-    layer-rule {
-        match namespace="^obsidian-system-monitor(-settings)?$"
-        geometry-corner-radius 18
-
-        shadow {
-            on
-        }
-
-        background-effect {
-            blur true
-            xray false
-        }
     }
 
     clipboard {
@@ -245,7 +177,6 @@
         open-floating true
         open-focused false
         default-column-width { fixed 560; }
-        opacity 0.8
     }
 
     window-rule {
@@ -274,6 +205,4 @@
         hide-when-typing
     }
   '';
-
-
 }

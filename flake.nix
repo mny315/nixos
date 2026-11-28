@@ -22,9 +22,9 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # Obsidian Bar
-    obsidian-bar = {
-      url = "github:mny315/Obsidian-bar";
+    # Private Ananke shell
+    ananke = {
+      url = "git+ssh://git@github.com/mny315/ananke.git?ref=main";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -65,47 +65,6 @@
     };
   };
 
-  outputs = { nixpkgs, home-manager, nixvim, ... } @ inputs: {
-    # Hosts
-    nixosConfigurations = builtins.mapAttrs (
-      _: hostModule:
-      nixpkgs.lib.nixosSystem {
-        specialArgs = { inherit inputs; };
-
-        # Shared modules
-        modules = [
-          hostModule
-          home-manager.nixosModules.home-manager
-          ({ pkgs, ... }: {
-            # Obsidian Bar
-            environment.systemPackages = [
-              inputs.obsidian-bar.packages.${pkgs.stdenv.hostPlatform.system}.default
-            ];
-            services.udev.packages = [
-              inputs.obsidian-bar.packages.${pkgs.stdenv.hostPlatform.system}.default
-            ];
-
-            # Home Manager
-            home-manager = {
-              useGlobalPkgs = true;
-              useUserPackages = true;
-              extraSpecialArgs.theme = import ./hm/theme/palette.nix;
-              users.mny315.imports = [
-                ./hm/home.nix
-                nixvim.homeModules.nixvim
-              ];
-            };
-          })
-        ];
-      }
-    ) {
-      laptop = ./hosts/laptop/configuration.nix;
-      desktop = {
-        imports = [
-          ./hosts/desktop/configuration.nix
-          ./modules/synaphe.nix
-        ];
-      };
-    };
-  };
+  # Host configurations
+  outputs = inputs: import ./hosts inputs;
 }

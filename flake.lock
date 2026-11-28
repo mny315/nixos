@@ -1,5 +1,26 @@
 {
   "nodes": {
+    "ananke": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795851964,
+        "narHash": "sha256-VESRfXDzGClDHcyORt25WT2vn6OSh76V3Rg78xRVKYM=",
+        "ref": "main",
+        "rev": "8c6eab91bc0ed477e5c309ed4f504d87dd811006",
+        "revCount": 2,
+        "type": "git",
+        "url": "ssh://git@github.com/mny315/ananke.git"
+      },
+      "original": {
+        "ref": "main",
+        "type": "git",
+        "url": "ssh://git@github.com/mny315/ananke.git"
+      }
+    },
     "carlitos": {
       "inputs": {
         "nixpkgs": [
@@ -280,26 +301,6 @@
         "type": "github"
       }
     },
-    "obsidian-bar": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1795020570,
-        "narHash": "sha256-y9e3UCzsfnn1izhB2ov0vunsJ4hn4EL6IakcfA6L7fQ=",
-        "owner": "mny315",
-        "repo": "Obsidian-bar",
-        "rev": "fab843ed20cc8e4388d73d365b58ac2b2525365b",
-        "type": "github"
-      },
-      "original": {
-        "owner": "mny315",
-        "repo": "Obsidian-bar",
-        "type": "github"
-      }
-    },
     "portprotonqt-src": {
       "flake": false,
       "locked": {
@@ -319,6 +320,7 @@
     },
     "root": {
       "inputs": {
+        "ananke": "ananke",
         "carlitos": "carlitos",
         "corecycler": "corecycler",
         "ge77hx-conf": "ge77hx-conf",
@@ -327,7 +329,6 @@
         "imv-fork": "imv-fork",
         "nixpkgs": "nixpkgs",
         "nixvim": "nixvim",
-        "obsidian-bar": "obsidian-bar",
         "portprotonqt-src": "portprotonqt-src",
         "synaphe": "synaphe"
       }
