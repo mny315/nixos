@@ -1,7 +1,7 @@
 { config, ... }:
 
 {
-  # Qt Widgets follow the same generated palette as GTK and Alacritty.
+  # Qt Widgets palette
   qt = {
     enable = true;
     platformTheme.name = "qtct";

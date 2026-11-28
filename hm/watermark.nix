@@ -18,7 +18,7 @@ let
     ++ pkgs.lib.optional (pkgs ? libxcrypt-legacy) pkgs.libxcrypt-legacy
   );
 
-  # Wheels are fetched by Nix with fixed hashes, then installed offline.
+  # Pinned Python wheels
   sources = [
     {
       name = "accelerate";
@@ -889,6 +889,7 @@ let
       sha256 = "8979f52d874162f485ff2981e3891f3a3317b7a3dd43ff1e1775b9304f307a9c";
     }
   ];
+  # Offline wheel installation
   requirements = pkgs.writeText "iopaint-requirements.txt"
     (pkgs.lib.concatMapStringsSep "\n" (source: "${source.name}==${source.version}") sources);
   wheelhouse = pkgs.linkFarm "iopaint-wheelhouse" (map (source: {
@@ -951,8 +952,7 @@ PY
     };
   };
 
-  # Identify the API before reusing a listener; an HTTP 200 at / is insufficient.
-  # Exit codes: 0 = IOPaint, 1 = free port, 2 = occupied/unresponsive/invalid.
+  # Probe the IOPaint API before reusing an occupied port.
   iopaintProbe = pkgs.writeText "iopaint-probe.py" ''
     import http.client
     import json
@@ -991,7 +991,7 @@ PY
         raise SystemExit(code)
   '';
 
-  # IOPaint
+  # IOPaint launcher
   iopaint-gpu = pkgs.writeShellApplication {
     name = "iopaint-gpu";
     runtimeInputs = [ pkgs.coreutils ];

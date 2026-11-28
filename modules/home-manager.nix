@@ -1,7 +1,7 @@
 { inputs, ... }:
 
 {
-  # Home Manager settings shared by both hosts
+  # Shared Home Manager settings
   home-manager = {
     useGlobalPkgs = true;
     useUserPackages = true;

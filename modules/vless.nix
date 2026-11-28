@@ -1,11 +1,13 @@
 { config, lib, pkgs, ... }:
 
 let
+  # Tunnel and profiles
   tunName = "vless0";
   vpn = config.local.vpn;
   useXray = vpn.profile == "apple";
   secretFile = "${vpn.secretsDirectory}/${vpn.profile}.json";
-  reserveFile = "${vpn.secretsDirectory}/${vpn.reserveProfile}.json";
+
+  # Xray config generator
   prepareXrayConfig = pkgs.writeText "vless-xray-config.py" ''
     """Assemble the primary/fallback Xray config from systemd credentials."""
 
@@ -104,6 +106,7 @@ let
   '';
 in
 {
+  # VPN profile options
   options.local.vpn = {
     profile = lib.mkOption {
       type = lib.types.enum [ "default" "usa" "apple" ];
@@ -123,6 +126,7 @@ in
   };
 
   config = {
+    # Xray compatibility checks
     assertions = lib.optionals useXray [
       {
         assertion = lib.versionAtLeast pkgs.xray.version "26.10.31";
@@ -136,8 +140,7 @@ in
       }
     ];
 
-    # The bar controls the system service over D-Bus. Grant only start/stop
-    # access to network administrators in an active local desktop session.
+    # Allow local network admins to toggle the VPN from the bar.
     security.polkit = {
       enable = true;
       extraConfig = ''
@@ -152,12 +155,21 @@ in
       '';
     };
 
+    # TUN and nftables
     networking.firewall.checkReversePath = false;
     networking.firewall.trustedInterfaces = [ tunName ];
     networking.nftables.enable = true;
 
+    # sing-box tunnel
     services.sing-box = {
       enable = true;
+
+      # Allow Cronet's linker flag.
+      package = pkgs.sing-box.overrideAttrs (old: {
+        env = old.env // {
+          CGO_LDFLAGS_ALLOW = "-l:libcronet[.]a";
+        };
+      });
 
       settings = {
         log = {
@@ -180,7 +192,7 @@ in
           final = "cloudflare";
           strategy = "ipv4_only";
 
-          # Нужно, чтобы доменные исключения работали для соединений через TUN.
+          # Match domain exceptions through TUN.
           reverse_mapping = true;
         };
 
@@ -194,14 +206,14 @@ in
             mtu = 1500;
 
             auto_route = true;
-            # With an IPv4-only TUN, make IPv6 unreachable instead of bypassing it.
+            # Block IPv6 bypass.
             strict_route = true;
             auto_redirect = true;
             stack = "system";
           }
         ];
 
-        # Private profiles are loaded at service start, never during Nix evaluation.
+        # Load private profiles at service start.
         outbounds = [
           (if useXray then {
             type = "socks";
@@ -230,8 +242,14 @@ in
               action = "hijack-dns";
             }
 
+            # Direct routes for DTF, Minecraft and its hosting panel
             {
-              # Minecraft-сервер и его CNAME идут напрямую.
+              domain_suffix = [ "dtf.ru" ];
+              action = "route";
+              outbound = "direct";
+            }
+
+            {
               domain = [ "siemens.cringe.team" "anycast.joinserver.xyz" ];
               domain_suffix = [ ".siemens.cringe.team" ".joinserver.xyz" ];
               ip_cidr = [ "31.57.117.1/32" ];
@@ -241,7 +259,6 @@ in
             }
 
             {
-              # Панель/лаунчер хостинга тоже идут напрямую.
               domain = [ "mgr.hosting-minecraft.pro" ];
               ip_cidr = [ "5.252.32.9/32" ];
               port = [ 443 25565 25953 ];
@@ -258,15 +275,13 @@ in
       };
     };
 
-    # Legacy profiles are validated here. XHTTP credentials are validated by
-    # the required Xray service before sing-box starts.
+    # sing-box dependencies and profile checks
     systemd.services.sing-box = {
       unitConfig.RequiresMountsFor = vpn.secretsDirectory;
       requires = lib.optional useXray "vless-xray.service";
       after = lib.optional useXray "vless-xray.service";
       serviceConfig = {
-        # Reset the package unit's additive lists before keeping only the
-        # capabilities needed for TUN, routing, nftables and marked sockets.
+        # Replace the default capability lists with TUN permissions.
         CapabilityBoundingSet = [ "" "CAP_NET_ADMIN" "CAP_NET_RAW" ];
         AmbientCapabilities = [ "" "CAP_NET_ADMIN" "CAP_NET_RAW" ];
         NoNewPrivileges = true;
@@ -275,10 +290,7 @@ in
         PrivateTmp = true;
         UMask = "0077";
 
-        # Keep /dev/net/tun and network sysctls available for auto_route and
-        # auto_redirect. RuntimeDirectory/StateDirectory remain writable.
-        # The '+' pre-start helpers can still read private profiles; the main
-        # process reads only the generated /run/sing-box/config.json.
+        # The privileged pre-start check can read private profiles.
         ExecStartPre = lib.mkBefore (lib.optionals (!useXray) [
           "+${pkgs.writeShellScript "check-vpn-profile" ''
             set -eu
@@ -291,8 +303,7 @@ in
       };
     };
 
-    # The bar still starts/stops sing-box.service. PartOf propagates its stop
-    # to Xray; Requires starts Xray and validates credentials before the TUN.
+    # Start and stop Xray with sing-box.
     systemd.services.vless-xray = lib.mkIf useXray {
       description = "VLESS XHTTP primary with automatic fallback";
       wants = [ "network-online.target" ];
@@ -306,7 +317,7 @@ in
         RuntimeDirectoryMode = "0700";
         LoadCredential = [
           "primary.json:${secretFile}"
-          "reserve.json:${reserveFile}"
+          "reserve.json:${vpn.secretsDirectory}/${vpn.reserveProfile}.json"
         ];
         ExecStartPre = [
           "${pkgs.python3}/bin/python3 ${prepareXrayConfig}"
@@ -316,7 +327,7 @@ in
         Restart = "on-failure";
         RestartSec = 5;
         UMask = "0077";
-        # SO_MARK 0x2024 bypasses sing-box's TUN without changing host routes.
+        # Allow Xray to mark sockets for TUN bypass.
         AmbientCapabilities = [ "CAP_NET_RAW" ];
         CapabilityBoundingSet = [ "CAP_NET_RAW" ];
         NoNewPrivileges = true;

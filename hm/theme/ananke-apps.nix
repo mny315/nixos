@@ -1,7 +1,7 @@
 { config, lib, pkgs, theme, ... }:
 
 {
-  # Keep application themes synchronized with the running shell.
+  # Sync app themes with Ananke.
   programs.ananke.niriTheme.applicationTheme = pkgs.callPackage ./ananke-apps-apply.nix {
     configHome = config.xdg.configHome;
     dataHome = config.xdg.dataHome;
@@ -9,7 +9,7 @@
     gtk4Style = pkgs.writeText "ananke-gtk4.css" (import ./gtk4-style.nix { inherit theme; });
   };
 
-  # Create the files watched or imported when apps first open.
+  # Initialize palette files before apps start.
   home.activation.anankeApplicationTheme = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     run mkdir -p -- ${lib.escapeShellArg "${config.xdg.configHome}/ananke"}
     for palette in alacritty-colors.toml gtk4-colors.css; do

@@ -1,14 +1,14 @@
 { config, inputs, lib, ... }:
 
 {
-  # Install Ananke in the Niri session
+  # Ananke
   imports = [ inputs.ananke.nixosModules.default ];
   programs.ananke = {
     enable = true;
     niriTheme.enable = true;
     lockOnSleep = true;
 
-    # Preserve the previous idle delays for new Ananke profiles
+    # Defaults for new profiles
     defaultSettings = {
       opacity = 0.8;
       blur = true;
@@ -18,9 +18,11 @@
       };
     };
   };
+
+  # Start Ananke only in Niri.
   systemd.user.services.ananke.unitConfig.ConditionEnvironment = lib.mkForce "NIRI_SOCKET";
 
-  # Sync the compositor's appearance with Ananke
+  # Niri theme
   home-manager.users.mny315 = {
     imports = [ inputs.ananke.homeManagerModules.niriTheme ];
     programs.ananke.niriTheme = {

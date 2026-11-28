@@ -2,23 +2,24 @@
 
 let
   user = "mny315";
-  # Keep the connection secret outside Git and the world-readable Nix store.
-  serviceFile = "${config.users.users.${user}.home}/.local/share/nixos-secrets/synaphe/service.conf";
-
   source = inputs.synaphe;
 
+  # Private connection settings
+  serviceFile = "${config.users.users.${user}.home}/.local/share/nixos-secrets/synaphe/service.conf";
+
+  # Desktop entry
   desktopItem = pkgs.makeDesktopItem {
     name = "synaphe";
     desktopName = "Synaphe";
     genericName = "Voice calls";
     comment = "Private voice calls for two people";
     exec = "synaphe";
-    # File icons also work in launchers without an SVG loader or a fresh theme cache.
     icon = "${icons}/share/icons/hicolor/256x256/apps/synaphe.png";
     categories = [ "Network" "Telephony" ];
     startupWMClass = "Synaphe";
   };
 
+  # Launcher icons
   icon = pkgs.writeText "synaphe.svg" ''
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="#808080">
       <defs><path id="wing" d="M30 29C21 13 5 9 5 21C4 32 13 37 24 36C13 36 8 44 12 52C16 58 27 49 30 36Z"/></defs>
@@ -40,6 +41,7 @@ let
     done
   '';
 
+  # Voice engine
   engine = pkgs.stdenv.mkDerivation {
     pname = "synaphe-engine";
     version = "0.2.0-${source.shortRev}";
@@ -87,6 +89,7 @@ PY_CHECK
     '';
   };
 
+  # Synaphe client
   synaphe = pkgs.rustPlatform.buildRustPackage {
     pname = "synaphe";
     version = "0.2.0-${source.shortRev}";
@@ -116,10 +119,9 @@ PY_CHECK
       mainProgram = "synaphe";
     };
   };
-
 in
 {
-  # Remove this module's single desktop import to remove all integration.
+  # Synaphe package
   users.users.${user}.packages = [ synaphe ];
   system.build.synaphe = synaphe;
 }

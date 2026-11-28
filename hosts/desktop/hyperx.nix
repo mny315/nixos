@@ -1,9 +1,10 @@
 { inputs, ... }:
 
 {
-  # Keep the package and service settings on the same flake revision.
+  # HyperX service
   imports = [ inputs.hyperx-cloud-3-switchd.nixosModules.default ];
 
+  # Prevent silence gating at low volume.
   services.pipewire.wireplumber.extraConfig."51-hyperx-quiet-audio" = {
     "monitor.alsa.rules" = [
       {
@@ -13,7 +14,6 @@
           }
         ];
         actions.update-props = {
-          # Keep very quiet playback from triggering the headset's silence gate.
           "dither.noise" = 2;
         };
       }

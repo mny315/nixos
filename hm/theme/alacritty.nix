@@ -1,6 +1,7 @@
 { config, pkgs, theme, ... }:
 
 {
+  # Nerd Font fallback
   home.packages = [ pkgs.nerd-fonts.symbols-only ];
 
   fonts.fontconfig = {
@@ -38,7 +39,7 @@
       };
     };
 
-    # Keep the terminal palette live while retaining the configured ANSI colors.
+    # Reload theme colors and keep the base ANSI palette.
     general = {
       live_config_reload = true;
       import = [

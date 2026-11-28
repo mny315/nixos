@@ -1,25 +1,23 @@
 { lib, pkgs, ... }:
 
 let
-  # Desktop-only integration: remove its import to remove OpenCode and the model service.
-  opencode = pkgs.opencode;
-  # This desktop has an RTX 5080 (SM 120). Avoid compiling CUDA kernels
-  # for every supported NVIDIA generation; keep the CPU backends and tests.
+  # CUDA build for the RTX 5080
   llamaServer = pkgs.llama-cpp-cuda.overrideAttrs (old: {
     cmakeFlags = builtins.filter
       (flag: !(lib.hasPrefix "-DCMAKE_CUDA_ARCHITECTURES" flag))
       old.cmakeFlags
       ++ [ (lib.cmakeFeature "CMAKE_CUDA_ARCHITECTURES" "120") ];
   });
+
+  # Local Qwen model
   modelName = "Qwen3.6-35B-A3B";
   model = pkgs.fetchurl {
     url = "https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF/resolve/a483e9e6cbd595906af30beda3187c2663a1118c/Qwen3.6-35B-A3B-UD-IQ3_S.gguf";
     sha256 = "66a3ca888ce13482b40c333db2432c0ebde3a7b13754fc29f0c6f5e89703ec66";
   };
   port = 8081;
-  baseUrl = "http://127.0.0.1:${toString port}/v1";
-  # Match Qwen's precise coding preset on the server and in OpenCode requests.
-  # Explicit request fields also work with the currently running server.
+
+  # Qwen coding preset
   generation = {
     temperature = 0.6;
     top_p = 0.95;
@@ -27,42 +25,39 @@ let
     min_p = 0.0;
     presence_penalty = 0.0;
     repeat_penalty = 1.0;
-    # Explicitly clear the former 4096-token cap, including on an older server.
     reasoning_budget_tokens = -1;
     chat_template_kwargs.enable_thinking = true;
   };
-  # The same weights and CUDA settings, now owned by an on-demand user service.
+
+  # Local model server
   serverSettings = {
-      host = "127.0.0.1";
-      inherit port model;
-      alias = modelName;
-      ctx-size = 65536;
-      parallel = 1;
-      gpu-layers = "auto";
-      fit = "on";
-      fit-target = 2048;
-      fit-ctx = 65536;
-      flash-attn = "on";
-      cache-type-k = "q8_0";
-      cache-type-v = "q8_0";
-      batch-size = 512;
-      ubatch-size = 128;
-      jinja = true;
-      # Qwen's precise coding preset. Keep analysis in reasoning_content
-      # instead of pushing it into visible tool-call commentary.
-      temp = generation.temperature;
-      top-p = generation.top_p;
-      top-k = generation.top_k;
-      min-p = generation.min_p;
-      presence-penalty = generation.presence_penalty;
-      repeat-penalty = generation.repeat_penalty;
-      # Keep reasoning separate from visible replies, without cutting it short.
-      reasoning = "on";
-      reasoning-format = "deepseek";
-      reasoning-budget = generation.reasoning_budget_tokens;
-      # Qwen's recommended output allowance includes thinking and the answer.
-      n-predict = 32768;
-      # Lifetime follows open OpenCode clients, rather than HTTP request inactivity.
+    host = "127.0.0.1";
+    inherit port model;
+    alias = modelName;
+    ctx-size = 65536;
+    parallel = 1;
+    gpu-layers = "auto";
+    fit = "on";
+    fit-target = 2048;
+    fit-ctx = 65536;
+    flash-attn = "on";
+    cache-type-k = "q8_0";
+    cache-type-v = "q8_0";
+    batch-size = 512;
+    ubatch-size = 128;
+    jinja = true;
+
+    # Sampling and reasoning
+    temp = generation.temperature;
+    top-p = generation.top_p;
+    top-k = generation.top_k;
+    min-p = generation.min_p;
+    presence-penalty = generation.presence_penalty;
+    repeat-penalty = generation.repeat_penalty;
+    reasoning = "on";
+    reasoning-format = "deepseek";
+    reasoning-budget = generation.reasoning_budget_tokens;
+    n-predict = 32768;
   };
   serverCommand = [ (lib.getExe' llamaServer "llama-server") ]
     ++ lib.cli.toCommandLine (name: {
@@ -71,6 +66,8 @@ let
       explicitBool = false;
       formatArg = lib.generators.mkValueStringDefault { };
     }) serverSettings;
+
+  # Run the model while local OpenCode clients are active.
   lifecycle = ''
     #!${lib.getExe pkgs.python3}
     import fcntl
@@ -84,7 +81,7 @@ let
     import urllib.error
     import urllib.request
 
-    REAL_OPENCODE = "${opencode}/bin/opencode"
+    REAL_OPENCODE = "${pkgs.opencode}/bin/opencode"
     SYSTEMCTL = "${pkgs.systemd}/bin/systemctl"
     SERVER_COMMAND = ${builtins.toJSON serverCommand}
     UNIT = "opencode-model.service"
@@ -123,8 +120,7 @@ let
                 if idle_since is None:
                     idle_since = time.monotonic()
                 if time.monotonic() - idle_since >= IDLE_SECONDS:
-                    # Keep the exclusive lock through shutdown. A new client
-                    # waits for this stop, then starts a fresh service instance.
+                    # Hold the exclusive lock until shutdown completes.
                     return 0
                 fcntl.flock(lock, fcntl.LOCK_UN)
             return 0
@@ -139,8 +135,7 @@ let
             os.close(lock)
 
     def command_index(args):
-        # Global options can precede a subcommand. Their values are not commands
-        # (for example, --prompt models still starts an interactive client).
+        # Skip values of global options before the subcommand.
         value_options = {"--log-level", "--completions", "--server", "--session", "-s", "--prompt"}
         index = 0
         while index < len(args):
@@ -153,8 +148,7 @@ let
         return None
 
     def needs_model(args):
-        # Administrative commands do not allocate VRAM. Explicit remote clients
-        # use the model configured on their remote OpenCode server.
+        # Skip the local model for admin commands and remote clients.
         if any(word in ("--help", "-h", "--version", "-v", "--completions") for word in args):
             return False
         if any(word.startswith("--completions=") for word in args):
@@ -169,8 +163,7 @@ let
         return index is None or args[index] not in administrative
 
     def local_args(args):
-        # V2 otherwise creates a shared background server. Private servers follow
-        # the foreground client, so closing it releases the model lease.
+        # Tie each standalone server to its foreground client.
         index = command_index(args)
         if index is not None and args[index] == "serve":
             return args
@@ -212,14 +205,13 @@ let
                     announced = True
                 active = subprocess.run([SYSTEMCTL, "--user", "is-active", "--quiet", UNIT]).returncode == 0
                 if not active and restarts:
-                    # A client can acquire its lease just as the previous
-                    # supervisor exits. Start again after that stop completes.
+                    # Retry if the previous server has just stopped.
                     subprocess.run([SYSTEMCTL, "--user", "start", UNIT], check=True)
                     restarts -= 1
                 elif not active or time.monotonic() >= deadline:
                     raise RuntimeError("модель не запустилась; см. journalctl --user -u " + UNIT)
                 cancelled.wait(0.5)
-            # The foreground CLI also owns the lease if this launcher is killed.
+            # Pass the lease to the foreground CLI.
             child = subprocess.Popen([REAL_OPENCODE, *local_args(args)], pass_fds=(lock,))
             code = child.wait()
             return code if code >= 0 else 128 - code
@@ -240,16 +232,18 @@ let
             print("opencode: " + str(error), file=sys.stderr)
             raise SystemExit(1)
   '';
+
+  # OpenCode configuration
   settings = {
     "$schema" = "https://opencode.ai/config.json";
     model = "local-qwen/${modelName}";
-    update = "disable"; # Updates belong to the pinned Nix package.
+    update = "disable";
     websearch.provider = "random";
     providers.local-qwen = {
       name = "Local Qwen (RTX 5080)";
       package = "@opencode/ai/providers/openai-compatible";
       settings = {
-        baseURL = baseUrl;
+        baseURL = "http://127.0.0.1:${toString port}/v1";
         apiKey = "local";
       };
       models.${modelName} = {
@@ -257,7 +251,7 @@ let
         limit = { context = 65536; output = 32768; };
         capabilities = {
           tools = true;
-          input = [ "text" ]; # This server has no vision projector.
+          input = [ "text" ];
           output = [ "text" ];
           temperature = true;
           reasoning.supported = true;
@@ -271,6 +265,8 @@ let
       };
     };
   };
+
+  # OpenCode instructions for NixOS
   instructions = ''
     Ты работаешь на NixOS. Для инструментов используй временные
     Nix-окружения по умолчанию, без постоянной установки пакетов.
@@ -297,8 +293,9 @@ let
   '';
 in
 {
+  # OpenCode and the on-demand model
   home-manager.users.mny315 = {
-    home.packages = [ opencode ];
+    home.packages = [ pkgs.opencode ];
     home.file.".local/bin/opencode" = {
       text = lifecycle;
       executable = true;
@@ -315,9 +312,9 @@ in
       };
       "systemd/user/opencode-model.service".force = true;
     };
+    # Start the model on demand.
     systemd.user.services.opencode-model = {
       Unit.Description = "Local Qwen for open OpenCode clients";
-      # No Install.WantedBy: login must not allocate GPU memory.
       Service = {
         Type = "exec";
         ExecStart = "%h/.local/bin/opencode --opencode-model-server";

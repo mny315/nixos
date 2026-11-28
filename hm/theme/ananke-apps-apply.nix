@@ -13,7 +13,7 @@
 }:
 
 writeShellApplication {
-  # Run after each effective change exported by Ananke.
+  # App theme update hook
   name = "ananke-application-theme";
   runtimeInputs = [ coreutils diffutils glib jq ];
   runtimeEnv.GSETTINGS_SCHEMA_DIR =
@@ -24,12 +24,12 @@ writeShellApplication {
     themes_dir=${lib.escapeShellArg "${dataHome}/themes"}
     gtk_schema=org.gnome.desktop.interface
 
-    # The old exporter still works with the compositor during a system switch.
+    # Accept legacy theme exports during a system switch.
     if ! jq -e 'has("applications")' "$1" >/dev/null; then
       exit 0
     fi
 
-    # Accept only opaque CSS colors and an explicit theme mode.
+    # Validate colors and theme mode.
     values="$(jq -er '
       def color: type == "string" and test("^#[0-9a-f]{6}$");
       .applications
@@ -43,7 +43,7 @@ writeShellApplication {
     work="$(mktemp -d)"
     trap 'rm -rf -- "$work"' EXIT
 
-    # Preserve inodes until a complete replacement is ready.
+    # Replace changed files atomically.
     replace_file() {
       local source="$1" target="$2" candidate
       if cmp -s -- "$source" "$target"; then
@@ -55,7 +55,7 @@ writeShellApplication {
       mv -fT -- "$candidate" "$target"
     }
 
-    # Keep ANSI colors in the declarative profile and update UI colors live.
+    # Live Alacritty colors
     cat > "$work/alacritty.toml" <<EOF_ALACRITTY
     [colors.primary]
     background = "$bg"
@@ -83,8 +83,7 @@ writeShellApplication {
     EOF_ALACRITTY
     replace_file "$work/alacritty.toml" "$config_home/ananke/alacritty-colors.toml"
 
-    # Update Qt Widgets through the qtct config-directory watcher.
-    # The list order follows QPalette::ColorRole, with Accent last in Qt 6.
+    # Qt palette roles in QPalette order, with Accent last in Qt 6.
     qt_palette() {
       printf '%s, ' "$1" "$raised" "$hover" "$hover" "$outline" "$outline" "$1" "$fg" "$1" "$bg" "$raised" "$outline" "$selected" "$fg" "$accent" "$muted" "$raised" "$bg" "$raised" "$fg"
       printf '%s' "$muted"
@@ -103,7 +102,7 @@ writeShellApplication {
       replace_file "$work/qt.colors" "$config_home/$toolkit/ananke.colors"
     done
 
-    # Alternate GTK theme names so open GTK apps reload the palette in one step.
+    # Select the GTK base theme for the current mode.
     gtk3_resource=gtk-contained-dark
     gtk4_resource=Default-dark
     if [[ "$light" == true ]]; then
@@ -148,8 +147,7 @@ writeShellApplication {
     }
     EOF_GTK4_PROPERTIES
 
-    # Plain GTK4 picks up the variables from its current theme. Libadwaita
-    # supplies its own theme, so it uses the current palette when opening.
+    # Libadwaita colors for newly opened apps
     cat > "$work/gtk4-colors.css" <<EOF_LIBADWAITA
     :root {
       --window-bg-color: var(--ananke-bg, $bg);

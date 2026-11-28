@@ -1,62 +1,7 @@
 { theme }:
 
 ''
-  @define-color nt_bg ${theme.bg};
-  @define-color nt_bg_alt ${theme.bgAlt};
-  @define-color nt_bg_soft ${theme.bgSoft};
-  @define-color nt_bg_hover ${theme.bgHover};
-  @define-color nt_selected ${theme.selected};
-  @define-color nt_selected_hover ${theme.selectedHover};
-  @define-color nt_border ${theme.border};
-  @define-color nt_fg ${theme.fg};
-  @define-color nt_fg_dim ${theme.fgDim};
-  @define-color nt_fg_muted ${theme.fgMuted};
-  @define-color nt_accent ${theme.fgDim};
-  @define-color nt_red ${theme.red};
-
-  @define-color theme_bg_color @nt_bg;
-  @define-color theme_fg_color @nt_fg;
-  @define-color theme_base_color @nt_bg;
-  @define-color theme_text_color @nt_fg;
-  @define-color theme_selected_bg_color @nt_selected;
-  @define-color theme_selected_fg_color @nt_fg;
-  @define-color theme_unfocused_bg_color @nt_bg;
-  @define-color theme_unfocused_fg_color @nt_fg_dim;
-  @define-color theme_unfocused_base_color @nt_bg;
-  @define-color theme_unfocused_text_color @nt_fg_dim;
-  @define-color theme_unfocused_selected_bg_color @nt_bg_hover;
-  @define-color theme_unfocused_selected_fg_color @nt_fg;
-  @define-color insensitive_bg_color @nt_bg_soft;
-  @define-color insensitive_fg_color @nt_fg_muted;
-  @define-color insensitive_base_color @nt_bg_soft;
-  @define-color borders @nt_border;
-  @define-color unfocused_borders @nt_border;
-  @define-color warning_color @nt_fg;
-  @define-color error_color @nt_red;
-  @define-color success_color ${theme.green};
-
-  @define-color window_bg_color @nt_bg;
-  @define-color window_fg_color @nt_fg;
-  @define-color view_bg_color @nt_bg;
-  @define-color view_fg_color @nt_fg;
-  @define-color headerbar_bg_color @nt_bg_alt;
-  @define-color headerbar_fg_color @nt_fg;
-  @define-color headerbar_border_color @nt_border;
-  @define-color headerbar_backdrop_color @nt_bg;
-  @define-color popover_bg_color @nt_bg_soft;
-  @define-color popover_fg_color @nt_fg;
-  @define-color card_bg_color @nt_bg_soft;
-  @define-color card_fg_color @nt_fg;
-  @define-color sidebar_bg_color @nt_bg_alt;
-  @define-color sidebar_fg_color @nt_fg;
-  @define-color sidebar_backdrop_color @nt_bg;
-  @define-color sidebar_border_color @nt_border;
-  @define-color accent_bg_color @nt_selected_hover;
-  @define-color accent_fg_color @nt_fg;
-  @define-color accent_color @nt_accent;
-  @define-color destructive_bg_color @nt_red;
-  @define-color destructive_fg_color @nt_fg;
-
+  ${import ./gtk4-style.nix { inherit theme; }}
   * {
     text-shadow: none;
     box-shadow: none;
@@ -329,7 +274,7 @@
     color: @nt_fg;
   }
 
-  /* Popup/context menus. The popup window must stay transparent, otherwise rounded menu corners are hidden by a rectangular GTK surface. */
+  /* Transparent popup windows preserve rounded menu corners. */
   window.popup,
   window.popup.background,
   window.background.popup {
@@ -391,8 +336,7 @@
     margin: 4px 6px;
   }
 
-  /* Thunar's XfceIconView draws its own background on a widget.view node.
-     Keep file-pane selectors scoped so they leave the sidebar alone. */
+  /* Thunar file-pane background */
   .thunar .standard-view,
   .thunar .standard-view viewport,
   .thunar .standard-view scrolledwindow,
@@ -465,7 +409,7 @@
     border-radius: 8px;
   }
 
-  /* XfceIconView adds the rubberband class while drawing the selection. */
+  /* Thunar selection rectangle */
   .thunar .standard-view widget.view.rubberband,
   .thunar .standard-view widget.view.rubberband:hover,
   .thunar .standard-view widget.view.rubberband:focus,
@@ -486,9 +430,7 @@
   }
 
 
-  /* Message dialogs: GtkButtonBox often expands response buttons across the
-     whole bottom row. Keep the visible button box compact with margins, so an
-     action area does not look like two giant slabs. */
+  /* Compact message dialog buttons */
   messagedialog buttonbox.dialog-action-area,
   dialog buttonbox.dialog-action-area,
   messagedialog .dialog-action-area,
@@ -558,7 +500,7 @@
     outline-color: transparent;
   }
 
-  /* Icon-only buttons use the theme's normal button height on both axes. */
+  /* Square icon buttons */
   button.image-button {
     min-width: 24px;
     min-height: 24px;

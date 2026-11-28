@@ -1,6 +1,7 @@
 { config, pkgs, ... }:
 
 let
+  # Guide button listener
   launcher = pkgs.stdenv.mkDerivation {
     pname = "steam-controller-launcher";
     version = "1";
@@ -230,10 +231,8 @@ let
     '';
   };
 in
-
 {
-  # The Steam Controller's Guide button is a vendor HID report, not an XKB key.
-  # Steam's existing udev rules grant the active user access to this device.
+  # Launch Steam from the Guide button in Niri.
   systemd.user.services.steam-controller-launcher = {
     Unit = {
       Description = "Launch Steam with the Steam Controller button";

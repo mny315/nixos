@@ -5,6 +5,7 @@
     # Nixpkgs
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
 
+    # CoreCycler
     corecycler = {
       url = "github:Daaboulex/linux-corecycler";
       inputs.nixpkgs.follows = "nixpkgs";

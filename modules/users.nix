@@ -16,7 +16,6 @@
     packages = with pkgs; [
       # Applications
       google-chrome
-      prismlauncher
       qbittorrent-enhanced
       tauon
 
@@ -37,17 +36,13 @@
     wl-clipboard
     xwayland-satellite
 
-    # Applications
-
-    # Carlitos
+    # Carlitos with system SQLite
     (inputs.carlitos.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs (old: {
-      # Rust crates now link to system SQLite instead of the bundled copy.
-      buildInputs = (old.buildInputs or []) ++ [ sqlite ];
+      buildInputs = (old.buildInputs or [ ]) ++ [ sqlite ];
     }))
 
     # Media and hardware tools
     ffmpeg
-    (callPackage ./blender.nix { })
     lm_sensors
 
     # Archives and filesystems
@@ -64,7 +59,7 @@
   ];
 
   programs = {
-    # Thunar
+    # Thunar and Xfconf
     thunar = {
       enable = true;
       plugins = [
@@ -73,10 +68,7 @@
       ];
     };
 
-    # Xfconf
     xfconf.enable = true;
-    # Zsh
-    zsh.enable = true;
   };
 
   # Fonts
@@ -86,5 +78,6 @@
   ];
 
   # Zsh
+  programs.zsh.enable = true;
   environment.shells = [ pkgs.zsh ];
 }

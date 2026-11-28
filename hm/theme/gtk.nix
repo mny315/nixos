@@ -1,32 +1,20 @@
 { config, pkgs, theme, ... }:
 
 {
-  # GTK renderer
-  # GTK4 Vulkan renderer is still noisy in AGS/GJS on some setups.
-  # Force the OpenGL renderer to avoid vkAcquireNextImageKHR spam.
-  home.sessionVariables = {
-    GSK_RENDERER = "opengl";
-  };
+  # Use OpenGL to avoid GTK4 Vulkan warnings.
+  home.sessionVariables.GSK_RENDERER = "opengl";
 
   # GTK
   gtk = {
     enable = true;
 
-    theme = {
-      name = theme.name;
-    };
-
+    theme.name = theme.name;
     iconTheme = {
       name = "Papirus-Dark";
       package = pkgs.papirus-icon-theme.override { color = "grey"; };
     };
 
     gtk3 = {
-      iconTheme = {
-        name = "Papirus-Dark";
-        package = pkgs.papirus-icon-theme.override { color = "grey"; };
-      };
-
       bookmarks = [
         "file:///home/mny315/Documents"
         "file:///home/mny315/Downloads"
@@ -38,27 +26,15 @@
 
       extraConfig = {
         gtk-application-prefer-dark-theme = 1;
-        gtk-icon-theme-name = "Papirus-Dark";
         gtk-recent-files-enabled = 0;
-        gtk-theme-name = theme.name;
       };
-
     };
 
     gtk4 = {
-      iconTheme = {
-        name = "Papirus-Dark";
-        package = pkgs.papirus-icon-theme.override { color = "grey"; };
-      };
-
       theme = null;
+      extraConfig.gtk-recent-files-enabled = 0;
 
-      extraConfig = {
-        gtk-icon-theme-name = "Papirus-Dark";
-        gtk-recent-files-enabled = 0;
-      };
-
-      # Libadwaita loads user CSS even when it selects its own theme.
+      # Libadwaita palette
       extraCss = ''
         @import url("file://${config.xdg.configHome}/ananke/gtk4-colors.css");
       '';
@@ -105,13 +81,6 @@
     size = 16;
   };
 
-  # GNOME
-  dconf.settings = {
-    "org/gnome/desktop/interface" = {
-      color-scheme = "prefer-dark";
-      gtk-theme = theme.name;
-      icon-theme = "Papirus-Dark";
-      cursor-theme = "Bibata-Modern-Classic";
-    };
-  };
+  # GNOME color scheme
+  dconf.settings."org/gnome/desktop/interface".color-scheme = "prefer-dark";
 }

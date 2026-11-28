@@ -1,5 +1,3 @@
-{ ... }:
-
 {
   # Modules
   imports = [

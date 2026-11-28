@@ -1,9 +1,4 @@
-{ ... }: {
-  # Home
-  home.username = "mny315";
-  home.homeDirectory = "/home/mny315";
-  home.stateVersion = "24.05";
-
+{
   # Modules
   imports = [
     ./dots.nix
@@ -17,7 +12,11 @@
     ./watermark.nix
   ];
 
+  # Home profile
+  home.username = "mny315";
+  home.homeDirectory = "/home/mny315";
+  home.stateVersion = "24.05";
+
   # Home Manager
   programs.home-manager.enable = true;
-
 }

@@ -1,10 +1,8 @@
 { pkgs, inputs, ... }:
 
 let
-  # Python
-  python = pkgs.python3;
-
   # Python environment
+  python = pkgs.python3;
   pythonEnv = python.withPackages (ps: with ps; [
     babel
     dbus-fast
@@ -62,16 +60,14 @@ let
     zstd
   ];
 
-  # Steam Run
+  # Steam FHS environment
   steamRun = (pkgs.steam.override {
     extraPkgs = _: runtimeDeps;
-    # Desktop launchers and CLI callers may pass files located in host /tmp.
+    # Share /tmp with host launchers.
     privateTmp = false;
   }).run;
 
-  # Enter from a directory visible to bwrap, then restore the caller's working
-  # directory inside the FHS environment. Its host /etc is exposed at /.host-etc.
-  # Keep arguments unchanged, including relative filenames and game options.
+  # Restore the caller's working directory inside Steam FHS.
   portprotonFhs = pkgs.writeShellScript "portproton-fhs" ''
     set -euo pipefail
     original_dir="$PWD"
@@ -88,7 +84,7 @@ let
     ' portproton-fhs "$original_dir" "$@"
   '';
 
-  # PortProtonQt
+  # PortProtonQt package
   portprotonqt = pkgs.stdenv.mkDerivation {
     pname = "portprotonqt";
     version = "1.3.1";
@@ -117,29 +113,20 @@ let
     ];
 
     postInstall = ''
-      # Keep the upstream Python entry point unchanged and expose one public
-      # launcher that enters Steam's FHS environment.
+      # Move the upstream entry point behind the FHS launcher.
       mkdir -p "$out/libexec"
       mv "$out/bin/portprotonqt" "$out/libexec/portprotonqt"
 
-      # Meson installs the entry point with the plain Python interpreter.
-      # Runtime Python modules live in pythonEnv, so make the entry point use
-      # that interpreter instead of trying to reconstruct its PYTHONPATH.
+      # Use the interpreter with PortProtonQt's dependencies.
       sed -i '1c\#!${pythonEnv}/bin/python3' "$out/libexec/portprotonqt"
 
-      # steam-run already provides the outer FHS runtime on NixOS. PortProton
-      # normally starts its own pressure-vessel runtime as well; nesting that
-      # inside steam-run is fragile and can make game processes die instantly.
-      # Force PortProton's runtime off only when launched through our wrapper.
+      # Disable nested pressure-vessel under steam-run.
       substituteInPlace "$out/share/portproton/scripts/functions_helper" \
         --replace-fail \
         'pw_init_runtime () {' \
         $'pw_init_runtime () {\n  if [[ "''${PORTPROTON_NIX_STEAM_RUN:-0}" == 1 ]]; then\n    export PW_USE_RUNTIME=0\n  fi'
 
-      # NixOS exposes the running NVIDIA driver's NGX DLLs outside /usr.
-      # PortProton launches Wine directly, so Proton's own NGX installation
-      # does not run. Let the existing NVAPI/DLSS branch copy the matching
-      # driver DLLs into the selected prefix and set the native overrides.
+      # Use the active NixOS driver's NGX DLLs for DLSS.
       substituteInPlace "$out/share/portproton/scripts/functions_helper" \
         --replace-fail \
         "FIND_NVNGX=\"\$(dirname \$(find /usr/* -type f -name \"nvngx.dll\" 2>/dev/null | head -n 1 | awk '{print \$1}'))\"" \
@@ -155,8 +142,7 @@ let
         'if [[ -n "$FIND_NVNGX" ]] ; then' \
         'if [[ -f "$FIND_NVNGX/nvngx.dll" && -f "$FIND_NVNGX/_nvngx.dll" ]] ; then'
 
-      # Use the desktop file shipped by upstream. Only make Exec generation-
-      # exact instead of maintaining a second copy in Home Manager.
+      # Point the upstream desktop entry at this package.
       substituteInPlace \
         "$out/share/applications/ru.linux_gaming.PortProtonQt.desktop" \
         --replace-fail \
@@ -165,14 +151,12 @@ let
     '';
 
     preFixup = ''
-      # wrapQtAppsHook does not auto-wrap Python scripts, so wrap the real
-      # upstream entry point explicitly. This supplies the Qt runtime paths
-      # without duplicating Qt internals by hand.
+      # Add Qt paths to the Python entry point.
       wrapQtApp "$out/libexec/portprotonqt" \
         --prefix PYTHONPATH : "$out/${python.sitePackages}" \
         --prefix PATH : "${pythonEnv}/bin"
 
-      # Share the FHS entry helper so every launcher preserves relative paths.
+      # Launch PortProtonQt inside Steam FHS.
       cat > "$out/bin/portprotonqt" <<EOF
 #!${pkgs.runtimeShell}
 export APPDIR="$out"
@@ -180,15 +164,10 @@ exec ${portprotonFhs} "$out/libexec/portprotonqt" "\$@"
 EOF
       chmod +x "$out/bin/portprotonqt"
 
-      # Generic helper: execute an arbitrary command in the exact same Steam
-      # FHS environment used by PortProtonQt itself. This is useful on NixOS
-      # for diagnostics against PortProton-managed Proton/Wine runners.
+      # Expose the FHS runner for diagnostics.
       ln -s ${portprotonFhs} "$out/bin/portproton-fhs"
 
-      # Convenience helper for a PortProton Wine runner and prefix:
-      #   portproton-wine GE-PROTON11-1 CLEAR reg query 'HKLM\\...'
-      # It deliberately resolves paths at runtime from the user's XDG config
-      # directory instead of baking one user's home path into the Nix store.
+      # Run Wine with a PortProton runner and prefix.
       cat > "$out/bin/portproton-wine" <<EOF
 #!${pkgs.runtimeShell}
 set -euo pipefail
@@ -242,21 +221,13 @@ EOF
         "$out/share/portproton/scripts/functions_helper"
       bash -n "$out/share/portproton/scripts/functions_helper"
 
-      # Catch the otherwise silent startup failure where PortProtonQt cannot
-      # locate the start.sh that Meson installed into this Nix output.
+      # Check that PortProtonQt finds its installed start.sh.
       APPDIR="$out" \
         PYTHONPATH="$out/${python.sitePackages}" \
         ${pythonEnv}/bin/python3 -c \
         'from portprotonqt.config import get_portproton_start_command; assert get_portproton_start_command() == ["'$out'/share/portproton/scripts/start.sh"]'
 
-      # Visible marker so it is trivial to verify that this exact revision was
-      # installed instead of an older store path.
-      mkdir -p "$out/share/portprotonqt"
-      printf '%s\n' 'nix-wrapper-fix-v9-nvidia-ngx' > "$out/share/portprotonqt/nix-wrapper-revision"
-
-      # wrapQtApp moves the real script to .portprotonqt-wrapped. Verify that
-      # the runtime entry point really uses the Python environment containing
-      # PySide6, rather than merely testing pythonEnv in isolation.
+      # Verify the wrapped interpreter and its imports.
       test "$(head -n 1 "$out/libexec/.portprotonqt-wrapped")" = \
         '#!${pythonEnv}/bin/python3'
 
@@ -264,9 +235,7 @@ EOF
         ${pythonEnv}/bin/python3 -c \
         "import PySide6, pygame, babel, portprotonqt; import portprotonqt.localization"
 
-      # PortProton shell helpers invoke `python3 -m portprotonqt...` directly.
-      # Ensure the Qt wrapper exports pythonEnv first in PATH so those child
-      # processes do not fall back to the host/FHS Python without Babel.
+      # Verify that helpers inherit the packaged Python.
       grep -Fq '${pythonEnv}/bin' "$out/libexec/portprotonqt"
     '';
 
@@ -282,20 +251,17 @@ EOF
   };
 in
 {
-
-  # PortProtonQt group
+  # Package and group access
   users.groups.portprotonqt = { };
-
-  # PortProtonQt user
   users.users.mny315 = {
     packages = [ portprotonqt ];
     extraGroups = [ "portprotonqt" ];
   };
 
-  # PortProtonQt udev
+  # Device rules
   services.udev.packages = [ portprotonqt ];
 
-  # PortProtonQt polkit
+  # Polkit rules
   security.polkit = {
     enable = true;
     extraConfig = builtins.readFile

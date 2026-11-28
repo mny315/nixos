@@ -1,21 +1,7 @@
 { inputs, lib, pkgs, ... }:
 
 let
-  backends = [
-    "farbfeld"
-    "libtiff"
-    "libpng"
-    "libjpeg"
-    "librsvg"
-    "libnsgif"
-    "libnsbmp"
-    "libheif"
-    "libjxl"
-    "libwebp"
-    "qoi"
-    "lcms2"
-  ];
-
+  # imv fork
   imvFork = pkgs.stdenv.mkDerivation (finalAttrs: {
     pname = "imv-mny315";
     version = "5.0.1-mny315-${builtins.substring 0 7 inputs.imv-fork.rev}";
@@ -58,11 +44,25 @@ let
       lcms2
     ];
 
+    # Build features and image backends
     mesonFlags = [
       (lib.mesonOption "windows" "all")
       (lib.mesonEnable "test" true)
       (lib.mesonEnable "man" true)
-    ] ++ map (backend: lib.mesonEnable backend true) backends;
+    ] ++ map (backend: lib.mesonEnable backend true) [
+      "farbfeld"
+      "libtiff"
+      "libpng"
+      "libjpeg"
+      "librsvg"
+      "libnsgif"
+      "libnsbmp"
+      "libheif"
+      "libjxl"
+      "libwebp"
+      "qoi"
+      "lcms2"
+    ];
 
     postPatch = ''
       substituteInPlace meson.build \
@@ -77,7 +77,6 @@ let
     doCheck = true;
     nativeCheckInputs = [
       pkgs.tinyxxd
-
       pkgs.writableTmpDirAsHomeHook
     ];
     checkInputs = [ pkgs.cmocka ];
@@ -95,7 +94,14 @@ let
     };
   });
 
-  imageTypes = [
+in
+{
+  # imv package
+  users.users.mny315.packages = [ imvFork ];
+  system.build.imv-fork = imvFork;
+
+  # Image file associations
+  home-manager.users.mny315.xdg.mimeApps.defaultApplications = lib.genAttrs [
     "image/x-farbfeld"
     "image/tiff"
     "image/tiff-fx"
@@ -113,12 +119,5 @@ let
     "image/jxl"
     "image/webp"
     "image/qoi"
-  ];
-in
-{
-  users.users.mny315.packages = [ imvFork ];
-  system.build.imv-fork = imvFork;
-
-  home-manager.users.mny315.xdg.mimeApps.defaultApplications =
-    lib.genAttrs imageTypes (_: [ "imv.desktop" ]);
+  ] (_: [ "imv.desktop" ]);
 }

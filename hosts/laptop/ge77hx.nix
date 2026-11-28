@@ -3,6 +3,7 @@
 let
   src = inputs.ge77hx-conf;
 
+  # MSI control package
   msiconf = pkgs.rustPlatform.buildRustPackage {
     pname = "msiconf";
     version = "0.1.0";
@@ -45,21 +46,17 @@ let
   };
 in
 {
-  environment.systemPackages = [
-    msiconf
-  ];
+  # MSI control
+  environment.systemPackages = [ msiconf ];
+  environment.etc."msiconf/config.toml".source = src + "/config.example.toml";
 
-  environment.etc."msiconf/config.toml".source =
-    src + "/config.example.toml";
-
-  boot.kernelModules = [
-    "ec_sys"
-  ];
-
+  # Embedded controller writes
+  boot.kernelModules = [ "ec_sys" ];
   boot.extraModprobeConfig = ''
     options ec_sys write_support=1
   '';
 
+  # MSI control daemon
   systemd.services.msiconfd = {
     description = "MSIconf hardware control daemon";
     wantedBy = [ "multi-user.target" ];
@@ -74,10 +71,7 @@ in
       pkgs.kmod
     ];
 
-    # ec_sys normally exposes the EC node when it is loaded. On this laptop it
-    # can occasionally be present without ec0/io after boot, so repair that
-    # state once before starting the daemon. msiconfd itself still retries the
-    # backend if the EC becomes available later.
+    # Restore EC access if ec0/io is missing after boot.
     preStart = ''
       ec_io=/sys/kernel/debug/ec/ec0/io
       reload_ec=0

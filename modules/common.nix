@@ -1,6 +1,7 @@
 { pkgs, ... }:
 
 {
+  # Shared modules
   imports = [
     ./boot.nix
     ./services.nix
@@ -11,11 +12,15 @@
     ./portprotonqt.nix
   ];
 
-  system.stateVersion = "25.05";
+  # Nix
   nixpkgs.config.allowUnfree = true;
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
+
+  # System defaults
+  system.stateVersion = "25.05";
   i18n.defaultLocale = "en_US.UTF-8";
 
+  # Graphics
   hardware.graphics = {
     enable = true;
     enable32Bit = true;
@@ -26,14 +31,14 @@
     nvidiaSettings = true;
   };
 
+  # Rebuild and cleanup aliases
   environment.shellAliases = {
-    # Fetch/build as the user (including private SSH inputs); elevate for activation.
     nrs = "nixos-rebuild switch --flake /etc/nixos#$(hostname) --no-write-lock-file --elevate=sudo -L";
-    # Preview pending builds/downloads, or build without activating the system.
     nrsu = "(cd /etc/nixos && nix flake update && nixos-rebuild switch --flake .#$(hostname) --no-write-lock-file --elevate=sudo -L)";
-    # Keep the current system and one previous generation for rollback.
+    # Keep two system generations.
     erase = "sudo nix-env --delete-generations +2 -p /nix/var/nix/profiles/system && sudo nix-collect-garbage";
   };
 
+  # System editor
   environment.systemPackages = [ pkgs.nano ];
 }

@@ -1,5 +1,6 @@
 { theme }:
 
+# Shared GTK palette
 ''
   @define-color nt_bg ${theme.bg};
   @define-color nt_bg_alt ${theme.bgAlt};

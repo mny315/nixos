@@ -3,6 +3,8 @@
 let
   inherit (config.boot.kernelPackages) kernel;
   user = "mny315";
+
+  # Curve Optimizer profile storage
   coStateSource = pkgs.writeText "corecycler-co-state.py" ''
     """Persist manually applied CO values and restore them once after each boot."""
 
@@ -124,6 +126,7 @@ let
     if __name__ == "__main__":
         main()
   '';
+  # Profile tests
   coStateTests = pkgs.writeText "corecycler-test-co-state.py" ''
     """Local CO persistence: validation, rollback, login restore and manual GUI writes."""
 
@@ -306,6 +309,7 @@ let
                 cs.main()
             smu.set_co_offset.assert_not_called()
   '';
+  # Profile integration with the GUI
   coStatePatch = pkgs.writeText "corecycler-persistent-co.patch" ''
     --- a/src/corecycler/gui/smu_tab.py
     +++ b/src/corecycler/gui/smu_tab.py
@@ -379,6 +383,8 @@ let
          def set_tuner_running(self, running: bool) -> None:
              """Disable CO write operations while the auto-tuner controls SMU.
   '';
+
+  # CoreCycler with profile persistence
   corecycler = inputs.corecycler.packages.${pkgs.stdenv.hostPlatform.system}.full.overrideAttrs (old: {
     patches = (old.patches or [ ]) ++ [ coStatePatch ];
     postPatch = (old.postPatch or "") + ''
@@ -386,7 +392,8 @@ let
       cp ${coStateTests} tests/test_co_state.py
     '';
   });
-  # Use Kbuild's install target so signing and compression match this kernel.
+
+  # Install the SMU module with Kbuild.
   ryzenSmu = (pkgs.callPackage "${inputs.corecycler}/nix/ryzen-smu.nix" {
     inherit kernel;
   }).overrideAttrs (old: {
@@ -403,19 +410,22 @@ let
       runHook postInstall
     '';
   });
+
+  # Curve Optimizer profile command
   corecyclerPython = pkgs.python3.withPackages (ps: [ ps.pyside6 ]);
   coState = pkgs.writeShellScript "corecycler-co-state" ''
     export PYTHONPATH=${corecycler}/${pkgs.python3.sitePackages}
     exec ${corecyclerPython}/bin/python -m corecycler.co_state "$@"
   '';
 in
-
 {
+  # CoreCycler and kernel modules
   environment.systemPackages = [ corecycler ];
   boot.extraModulePackages = [ ryzenSmu ];
   boot.kernelModules = [ "msr" "ryzen_smu" "nct6683" ];
   boot.kernel.sysctl."kernel.dmesg_restrict" = lib.mkDefault 0;
 
+  # MSR and SMU permissions
   users.groups.corecycler = { };
   users.users.${user}.extraGroups = [ "corecycler" ];
   services.udev.extraRules = ''
@@ -438,17 +448,17 @@ in
       done
     '';
   };
-  # CoreCycler enforces per-core affinity through AllowedCPUs scopes.
-  # systemd's default user@ delegation omits cpuset.
+
+  # Delegate cpuset for per-core affinity.
   systemd.services."user@".serviceConfig.Delegate = [ "cpu" "cpuset" "memory" "pids" ];
 
+  # Restore saved offsets after login.
   systemd.user.services.corecycler-restore-co = {
     description = "Restore saved CoreCycler Curve Optimizer offsets";
     unitConfig.ConditionUser = user;
     serviceConfig = {
       Type = "oneshot";
       ExecStart = "${coState} restore";
-      # Retry a busy GUI or any failed restore after the same safety delay.
       Restart = "on-failure";
       RestartSec = "3min";
       RemainAfterExit = true;
@@ -456,8 +466,7 @@ in
     };
   };
 
-  # Leave time after login to lower an unstable saved undervolt in the GUI.
-  # The restore reads the profile at execution time, including any new values.
+  # Delay restore to allow manual correction after login.
   systemd.user.timers.corecycler-restore-co = {
     description = "Restore saved Curve Optimizer offsets three minutes after login";
     wantedBy = [ "default.target" ];

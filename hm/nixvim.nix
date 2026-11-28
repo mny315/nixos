@@ -1,31 +1,16 @@
-{ config, lib, pkgs, ... }:
+{ config, pkgs, ... }:
 
-let
-  # Use the upstream release with the bottom-fill setting until Nixpkgs catches up.
-  neovide = if lib.versionOlder pkgs.neovide.version "0.17.2"
-    then pkgs.neovide.overrideAttrs {
-      version = "0.17.2";
-      src = pkgs.fetchFromGitHub {
-        owner = "neovide";
-        repo = "neovide";
-        tag = "0.17.2";
-        hash = "sha256-y8lq7zlul47sEZMfVJ54OwM5XJmnZmLlRN/ENVbG6Oc=";
-      };
-      cargoHash = "sha256-QPk6wmU3W/OOEhEFSX1T07jTK9dkkzIDoIfPXCSqlOI=";
-    }
-    else pkgs.neovide;
-in
 {
+  # Neovide
   programs.neovide = {
     enable = true;
-    package = neovide;
     settings = {
       neovim-bin = "${config.programs.nixvim.build.package}/bin/nvim";
       startup-message-capture = false;
     };
   };
 
-  # Open files in the graphical editor; keep terminal nvim available in the shell.
+  # Open files in Neovide.
   xdg.dataFile."applications/nvim.desktop".text = ''
     [Desktop Entry]
     Type=Application
@@ -46,7 +31,6 @@ in
   # Nixvim
   programs.nixvim = {
     enable = true;
-    # Use the same pinned Nixpkgs revision as the host and Home Manager.
     nixpkgs.source = pkgs.path;
     defaultEditor = true;
     viAlias = true;

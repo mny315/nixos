@@ -1,5 +1,3 @@
-{ ... }:
-
 {
   # Dotfiles
   xdg.configFile = builtins.mapAttrs
